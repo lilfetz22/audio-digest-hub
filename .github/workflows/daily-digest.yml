@@ -1,7 +1,8 @@
 # ============================================================================
 # daily-digest.yml
-# Runs the audio digest pipeline every day at 8:15 AM UTC on GitHub's free
-# runners (2 vCPU, 7 GB RAM — enough for Kokoro TTS without OOM).
+# Runs the audio digest pipeline on demand (Actions → Run workflow) on GitHub's
+# free runners (2 vCPU, 7 GB RAM — enough for Kokoro TTS without OOM).
+# There is no schedule; the pipeline's date_range backfill covers any days missed.
 #
 # FIRST-TIME SETUP — add these secrets in:
 #   GitHub repo → Settings → Secrets and variables → Actions → New repository secret
@@ -19,9 +20,6 @@
 name: Daily Audio Digest
 
 on:
-  schedule:
-    # 1:08 AM EDT / 12:08 AM EST
-    - cron: "8 5 * * *"
   workflow_dispatch:
     inputs:
       skip_cleanup:
