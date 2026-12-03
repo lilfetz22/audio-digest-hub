@@ -1,25 +1,18 @@
 """Transcript generator using Gemini (sequential realtime calls with rate limiting)."""
 
 import logging
-import random
-import time
 from itertools import zip_longest
 from pathlib import Path
-from typing import List, Tuple
+from typing import List
 
 from .gemini_client import GeminiClientWithFallback
 from .interfaces import TranscriptGenerator
 from .models import PaperContent
+from .rate_limiter import CHARS_PER_TOKEN, GeminiRateLimiter
 
 logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
-
-# Free-tier rate limits for gemini-3.1-flash-lite-preview
-MAX_REQUESTS_PER_MINUTE = 15
-MAX_TOKENS_PER_MINUTE = 1_000_000
-# Rough chars-to-tokens ratio (1 token ≈ 4 chars is a conservative estimate)
-CHARS_PER_TOKEN = 4
 
 
 class GeminiTranscriptGenerator(TranscriptGenerator):
@@ -36,6 +29,7 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
         backup_api_key: str | None = None,
         openrouter_api_key: str | None = None,
         openrouter_model: str | None = None,
+        rate_limiter: GeminiRateLimiter | None = None,
     ):
         self.model_name = model_name
         self._fallback_client = GeminiClientWithFallback(
@@ -45,8 +39,25 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
             openrouter_api_key=openrouter_api_key,
             openrouter_model=openrouter_model,
         )
-        self._request_timestamps: List[float] = []
-        self._token_usage: List[tuple] = []  # (timestamp, token_count)
+        # Share one limiter with other Gemini callers (e.g. the triage
+        # generator) so their combined traffic respects the free-tier limits.
+        self._rate_limiter = rate_limiter or GeminiRateLimiter()
+
+    @property
+    def _request_timestamps(self) -> List[float]:
+        return self._rate_limiter._request_timestamps
+
+    @_request_timestamps.setter
+    def _request_timestamps(self, value: List[float]) -> None:
+        self._rate_limiter._request_timestamps = value
+
+    @property
+    def _token_usage(self) -> List[tuple]:
+        return self._rate_limiter._token_usage
+
+    @_token_usage.setter
+    def _token_usage(self, value: List[tuple]) -> None:
+        self._rate_limiter._token_usage = value
 
     def generate(
         self,
@@ -68,7 +79,6 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
         system_prompt = self._load_system_prompt()
 
         deep_dive_transcripts: List[str] = []
-        titles: List[str] = []
         if deep_dive_papers:
             for i, paper in enumerate(deep_dive_papers):
                 prompt = self._build_single_paper_prompt(paper, date_str)
@@ -84,7 +94,6 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
                 )
                 transcript = self._fallback_client.generate(prompt, system_prompt)
                 deep_dive_transcripts.append(transcript)
-                titles.append(paper.title)
 
                 # Log estimated token usage for the response as well
                 estimated_output_tokens = len(transcript) // CHARS_PER_TOKEN
@@ -95,20 +104,6 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
                     f"Paper {i + 1}/{len(deep_dive_papers)} done "
                     f"(~{total_tokens:,} tokens estimated)"
                 )
-
-        # Append Interrogator Q&A episode from 5 randomly sampled transcripts
-        interrogator_section = ""
-        if deep_dive_transcripts:
-            sample_size = min(5, len(deep_dive_transcripts))
-            indices = random.sample(range(len(deep_dive_transcripts)), sample_size)
-            sampled = [(titles[i], deep_dive_transcripts[i]) for i in indices]
-            logger.info(
-                f"Interrogator: sampling {sample_size} transcripts — "
-                + ", ".join(f'"{t}"' for t, _ in sampled)
-            )
-            interrogator_section = self._generate_interrogator_episode(
-                sampled, date_str
-            )
 
         # Prepend a machine-readable URL marker to each section so the wiki
         # ingestion engine can associate the original paper URL with the
@@ -123,56 +118,12 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
                 )
             marker = f"<!-- WIKI_SOURCE_URL: {paper.url} -->"
             annotated_parts.append(f"{marker}\n{transcript.strip()}")
-        if interrogator_section:
-            annotated_parts.append(
-                f"=== THE INTERROGATOR ===\n\n{interrogator_section.strip()}"
-            )
         return "\n\n".join(annotated_parts)
 
     def _load_system_prompt(self) -> str:
         """Load the narrator system prompt."""
         prompt_path = PROMPTS_DIR / "narrator_system.txt"
         return prompt_path.read_text(encoding="utf-8")
-
-    def _load_interrogator_system_prompt(self) -> str:
-        """Load the Interrogator Q&A system prompt."""
-        prompt_path = PROMPTS_DIR / "interrogator_qa_system.txt"
-        return prompt_path.read_text(encoding="utf-8")
-
-    def _generate_interrogator_episode(
-        self,
-        sampled: List[Tuple[str, str]],
-        date_str: str,
-    ) -> str:
-        """Generate the Interrogator Q&A episode from 5 sampled transcripts.
-
-        Args:
-            sampled: List of (title, transcript) pairs.
-            date_str: Date string for the episode.
-
-        Returns:
-            Interrogator episode text with 2 Q&A pairs per paper.
-        """
-        system_prompt = self._load_interrogator_system_prompt()
-
-        parts = [f"Generate an Interrogator Q&A episode for {date_str}.\n"]
-        for title, transcript in sampled:
-            parts.append(f"=== {title} ===\n{transcript.strip()}\n")
-        user_prompt = "\n".join(parts)
-
-        estimated_input_tokens = (
-            len(system_prompt) + len(user_prompt)
-        ) // CHARS_PER_TOKEN
-        self._wait_for_rate_limit(estimated_input_tokens)
-
-        logger.info("Generating Interrogator episode...")
-        result = self._fallback_client.generate(user_prompt, system_prompt)
-
-        estimated_output_tokens = len(result) // CHARS_PER_TOKEN
-        self._record_usage(estimated_input_tokens + estimated_output_tokens)
-
-        logger.info("Interrogator episode complete")
-        return result
 
     def _build_single_paper_prompt(self, paper: PaperContent, date_str: str) -> str:
         """Build a user prompt for a deep dive into a single paper."""
@@ -188,53 +139,8 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
 
     def _wait_for_rate_limit(self, estimated_tokens: int) -> None:
         """Block until sending another request would stay within free-tier limits."""
-        now = time.time()
-        window_start = now - 60
-
-        # Prune old entries outside the 1-minute window
-        self._request_timestamps = [
-            t for t in self._request_timestamps if t > window_start
-        ]
-        self._token_usage = [(t, c) for t, c in self._token_usage if t > window_start]
-
-        # Check request count limit
-        while len(self._request_timestamps) >= MAX_REQUESTS_PER_MINUTE:
-            oldest = self._request_timestamps[0]
-            wait_time = oldest - window_start
-            logger.info(
-                f"Rate limit: {len(self._request_timestamps)} requests in last 60s, "
-                f"waiting {wait_time:.1f}s..."
-            )
-            time.sleep(wait_time + 0.1)
-            now = time.time()
-            window_start = now - 60
-            self._request_timestamps = [
-                t for t in self._request_timestamps if t > window_start
-            ]
-            self._token_usage = [
-                (t, c) for t, c in self._token_usage if t > window_start
-            ]
-
-        # Check token count limit
-        tokens_in_window = sum(c for _, c in self._token_usage)
-        while tokens_in_window + estimated_tokens > MAX_TOKENS_PER_MINUTE:
-            oldest_ts = self._token_usage[0][0]
-            wait_time = oldest_ts - window_start
-            logger.info(
-                f"Rate limit: ~{tokens_in_window:,} tokens in last 60s, "
-                f"waiting {wait_time:.1f}s..."
-            )
-            time.sleep(wait_time + 0.1)
-            now = time.time()
-            window_start = now - 60
-            self._token_usage = [
-                (t, c) for t, c in self._token_usage if t > window_start
-            ]
-            tokens_in_window = sum(c for _, c in self._token_usage)
-
-        # Record this request's timestamp
-        self._request_timestamps.append(time.time())
+        self._rate_limiter.wait(estimated_tokens)
 
     def _record_usage(self, token_count: int) -> None:
         """Record token usage for rate limiting."""
-        self._token_usage.append((time.time(), token_count))
+        self._rate_limiter.record(token_count)
