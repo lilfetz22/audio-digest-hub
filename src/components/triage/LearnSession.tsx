@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import TagBadges from './TagBadges';
 import {
   createTheme,
-  fetchThemeLinks,
+  fetchLinksForTriage,
   linkTheme,
   saveNotes,
   unlinkTheme,
@@ -34,40 +34,72 @@ interface Props {
   themes: ThemeRow[];
   onThemeCreated: (theme: ThemeRow) => void;
   onSaved: () => void;
+  // Called when the notes were saved but some theme links were not, so the
+  // parent can refresh its lists without closing the sheet.
+  onNotesPersisted: () => void;
   onClose: () => void;
 }
 
 interface BodyProps extends Omit<Props, 'row' | 'onClose'> {
   row: TriageRow;
+  onDirtyChange: (dirty: boolean) => void;
 }
 
-const LearnBody = ({ row, paper, userId, themes, onThemeCreated, onSaved }: BodyProps) => {
+const LearnBody = ({
+  row,
+  paper,
+  userId,
+  themes,
+  onThemeCreated,
+  onSaved,
+  onNotesPersisted,
+  onDirtyChange,
+}: BodyProps) => {
   const { toast } = useToast();
-  const [notes, setNotes] = useState<NoteFields>({
+  const initialNotes: NoteFields = {
     note_problem: row.note_problem ?? '',
     note_mechanism: row.note_mechanism ?? '',
     note_so_what: row.note_so_what ?? '',
     teach_exec: row.teach_exec ?? '',
     teach_technical: row.teach_technical ?? '',
-  });
+  };
+  const [notes, setNotes] = useState<NoteFields>(initialNotes);
+  // Last notes known to be stored. Edits differ from this until saved.
+  const [baseline, setBaseline] = useState<NoteFields>(initialNotes);
   const [revealed, setRevealed] = useState(false);
   const [timerOn, setTimerOn] = useState(false);
   const [remaining, setRemaining] = useState(SESSION_SECONDS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [initialLinks, setInitialLinks] = useState<Set<string>>(new Set());
+  const [linksLoaded, setLinksLoaded] = useState(false);
+  const [linksError, setLinksError] = useState(false);
   const [newTheme, setNewTheme] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const dirty = NOTE_FIELDS.some((f) => notes[f.key] !== baseline[f.key]);
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+  // Theme badges and Save stay disabled until the existing links are known.
+  // Otherwise a failed or late load would show the wrong selection, and a save
+  // could not work out which links to add or remove.
   useEffect(() => {
     let cancelled = false;
-    fetchThemeLinks()
+    fetchLinksForTriage(row.id)
       .then((links) => {
         if (cancelled) return;
-        const ids = new Set(links.filter((l) => l.triage_id === row.id).map((l) => l.theme_id));
+        const ids = new Set(links.map((l) => l.theme_id));
         setSelected(ids);
         setInitialLinks(ids);
+        setLinksLoaded(true);
       })
-      .catch((e) => console.error('Failed to load theme links:', e));
+      .catch((e) => {
+        if (cancelled) return;
+        console.error('Failed to load theme links:', e);
+        setLinksError(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -86,6 +118,7 @@ const LearnBody = ({ row, paper, userId, themes, onThemeCreated, onSaved }: Body
   const ss = String(remaining % 60).padStart(2, '0');
 
   const toggleTheme = (id: string) => {
+    if (!linksLoaded) return;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -116,22 +149,55 @@ const LearnBody = ({ row, paper, userId, themes, onThemeCreated, onSaved }: Body
 
   const handleSave = async () => {
     setSaving(true);
+    // Phase 1: notes and learned_at. If this fails nothing was stored.
     try {
       await saveNotes(row.id, { ...notes, learned_at: new Date().toISOString() });
-      for (const id of selected) {
-        if (!initialLinks.has(id)) await linkTheme(row.id, id);
-      }
-      for (const id of initialLinks) {
-        if (!selected.has(id)) await unlinkTheme(row.id, id);
-      }
-      toast({ title: 'Saved', description: 'Marked as learned.' });
-      onSaved();
     } catch (e) {
       console.error('Failed to save notes:', e);
       toast({ title: 'Save failed', description: 'Your notes were not saved.', variant: 'destructive' });
-    } finally {
       setSaving(false);
+      return;
     }
+    setBaseline(notes);
+
+    // Phase 2: theme links. Track what actually succeeded, so a retry only
+    // attempts the links that are still missing or still stale.
+    const nowLinked = new Set(initialLinks);
+    let themeFailure = false;
+    for (const id of selected) {
+      if (nowLinked.has(id)) continue;
+      try {
+        await linkTheme(row.id, id);
+        nowLinked.add(id);
+      } catch (e) {
+        console.error('Failed to link theme:', e);
+        themeFailure = true;
+      }
+    }
+    for (const id of initialLinks) {
+      if (selected.has(id)) continue;
+      try {
+        await unlinkTheme(row.id, id);
+        nowLinked.delete(id);
+      } catch (e) {
+        console.error('Failed to unlink theme:', e);
+        themeFailure = true;
+      }
+    }
+    setInitialLinks(nowLinked);
+    setSaving(false);
+
+    if (themeFailure) {
+      toast({
+        title: 'Notes saved, some themes not updated',
+        description: 'Press Save again to retry the themes.',
+        variant: 'destructive',
+      });
+      onNotesPersisted();
+      return;
+    }
+    toast({ title: 'Saved', description: 'Marked as learned.' });
+    onSaved();
   };
 
   const card = paper?.card;
@@ -222,13 +288,18 @@ const LearnBody = ({ row, paper, userId, themes, onThemeCreated, onSaved }: Body
 
       <div className="space-y-2">
         <Label>Themes</Label>
+        {linksError && (
+          <p className="text-xs text-red-600">
+            Could not load this paper's existing themes. Close and reopen the paper before saving.
+          </p>
+        )}
         <div className="flex flex-wrap gap-1.5">
           {themes.length === 0 && <span className="text-xs text-gray-500">No themes yet. Create one below.</span>}
           {themes.map((t) => (
             <Badge
               key={t.id}
               variant={selected.has(t.id) ? 'default' : 'outline'}
-              className="cursor-pointer"
+              className={linksLoaded ? 'cursor-pointer' : 'cursor-wait opacity-60'}
               onClick={() => toggleTheme(t.id)}
             >
               {t.name}
@@ -253,25 +324,38 @@ const LearnBody = ({ row, paper, userId, themes, onThemeCreated, onSaved }: Body
         </div>
       </div>
 
-      <Button onClick={handleSave} disabled={saving} className="w-full">
+      <Button onClick={handleSave} disabled={saving || !linksLoaded} className="w-full">
         {saving ? 'Saving...' : 'Save and mark learned'}
       </Button>
     </div>
   );
 };
 
-const LearnSession = ({ row, onClose, ...rest }: Props) => (
-  <Sheet open={row !== null} onOpenChange={(o) => { if (!o) onClose(); }}>
-    <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-      <SheetHeader className="mb-4">
-        <SheetTitle className="leading-tight">{row?.title ?? 'Learn'}</SheetTitle>
-        <SheetDescription>
-          Write your own answers first, then reveal the AI breakdown to compare.
-        </SheetDescription>
-      </SheetHeader>
-      {row && <LearnBody key={row.id} row={row} {...rest} />}
-    </SheetContent>
-  </Sheet>
-);
+const LearnSession = ({ row, onClose, ...rest }: Props) => {
+  const [dirty, setDirty] = useState(false);
+
+  // Escape, an outside click and the close button all come through here. Without
+  // this guard they would silently discard everything typed in the session.
+  const handleOpenChange = (open: boolean) => {
+    if (open) return;
+    if (dirty && !window.confirm('Discard your unsaved notes?')) return;
+    setDirty(false);
+    onClose();
+  };
+
+  return (
+    <Sheet open={row !== null} onOpenChange={handleOpenChange}>
+      <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+        <SheetHeader className="mb-4">
+          <SheetTitle className="leading-tight">{row?.title ?? 'Learn'}</SheetTitle>
+          <SheetDescription>
+            Write your own answers first, then reveal the AI breakdown to compare.
+          </SheetDescription>
+        </SheetHeader>
+        {row && <LearnBody key={row.id} row={row} onDirtyChange={setDirty} {...rest} />}
+      </SheetContent>
+    </Sheet>
+  );
+};
 
 export default LearnSession;
