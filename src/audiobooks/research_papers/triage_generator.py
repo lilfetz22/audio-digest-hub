@@ -228,6 +228,11 @@ class GeminiTriageGenerator(TriageGenerator):
         """Rate-limited LLM call; records estimated token usage."""
         estimated_input = (len(system_prompt) + len(prompt)) // CHARS_PER_TOKEN
         self._rate_limiter.wait(estimated_input)
-        result = self._fallback_client.generate(prompt, system_prompt) or ""
-        self._rate_limiter.record(estimated_input + len(result) // CHARS_PER_TOKEN)
-        return result
+        result = ""
+        try:
+            result = self._fallback_client.generate(prompt, system_prompt) or ""
+            return result
+        finally:
+            # Record usage even when the call fails: the fallback chain may have
+            # sent several requests before giving up.
+            self._rate_limiter.record(estimated_input + len(result) // CHARS_PER_TOKEN)
