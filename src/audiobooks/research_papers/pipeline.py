@@ -64,8 +64,9 @@ class ResearchPaperPipeline:
             4. Score all papers (HuggingFace + Arxiv) together
             5. Select top N papers for deep_dive, rest become summary
             6. Download full content for deep_dive papers
-            6b. Generate triage cards + hooks (optional, non-fatal)
-            7. Generate transcript (+ triage preview when cards exist)
+            7. Generate transcript (must succeed for the run to continue)
+            7a. Generate triage cards + hooks (optional, non-fatal)
+            7b. Append triage preview when cards exist (optional, non-fatal)
             8. Save transcript to output_dir
             9. Push paper metadata to Supabase
         """
@@ -152,22 +153,8 @@ class ResearchPaperPipeline:
             logger.warning("No deep-dive papers available for transcript generation")
             return
 
-        # Step 6b: Triage cards (deep-dive) and hooks (everything else).
-        # Failures here must never block the transcript or the metadata push.
-        cards: Dict[str, dict] = {}
-        hooks: Dict[str, dict] = {}
-        if self.triage_generator is not None:
-            try:
-                cards = self.triage_generator.generate_cards(deep_dive_content) or {}
-            except Exception as e:
-                logger.warning(f"Triage card generation failed: {e}")
-            try:
-                hooks = self.triage_generator.generate_hooks(summary_refs) or {}
-            except Exception as e:
-                logger.warning(f"Triage hook generation failed: {e}")
-            logger.info(f"Triage: {len(cards)} cards, {len(hooks)} hooks")
-
-        # Step 7: Generate transcript
+        # Step 7: Generate transcript. This runs before triage so that triage
+        # calls cannot use up the Gemini quota the transcript needs.
         try:
             transcript = self.transcript_generator.generate(
                 deep_dive_content, date_str
@@ -175,6 +162,26 @@ class ResearchPaperPipeline:
         except Exception as e:
             logger.error(f"Transcript generation failed: {e}", exc_info=True)
             return
+
+        # Step 7a: Triage cards (deep-dive) and hooks (everything else).
+        # Failures here must never block the transcript or the metadata push.
+        # Deep-dive papers whose card failed also get a hook, so the UI is not blank.
+        cards: Dict[str, dict] = {}
+        hooks: Dict[str, dict] = {}
+        if self.triage_generator is not None:
+            try:
+                cards = self.triage_generator.generate_cards(deep_dive_content) or {}
+            except Exception as e:
+                logger.warning(f"Triage card generation failed: {e}")
+            missing_cards = [p for p in deep_dive_content if p.url not in cards]
+            try:
+                hooks = (
+                    self.triage_generator.generate_hooks(summary_refs + missing_cards)
+                    or {}
+                )
+            except Exception as e:
+                logger.warning(f"Triage hook generation failed: {e}")
+            logger.info(f"Triage: {len(cards)} cards, {len(hooks)} hooks")
 
         # Step 7b: Append the deterministic triage preview (no LLM call)
         try:
