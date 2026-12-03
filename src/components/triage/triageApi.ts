@@ -83,6 +83,26 @@ export const upsertTriage = async (
   date: string,
   status: TriageStatus
 ): Promise<TriageRow> => {
+  // A paper URL can reappear on a later day. If the user already has a row for
+  // it, only change its status so the original day keeps its date and progress.
+  const { data: existing, error: lookupError } = await supabase
+    .from('paper_triage')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('paper_url', paper.url)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing) {
+    const { data, error } = await supabase
+      .from('paper_triage')
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq('id', existing.id)
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
   const { data, error } = await supabase
     .from('paper_triage')
     .upsert(
@@ -104,23 +124,30 @@ export const upsertTriage = async (
   return data;
 };
 
+// PostgREST reports success when an UPDATE matches no rows (row deleted in
+// another tab, or hidden by RLS). Ask for the row back so that case is an error
+// instead of a silent no-op.
 export const setStatusById = async (id: string, status: TriageStatus): Promise<void> => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('paper_triage')
     .update({ status, updated_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Triage row not found; status not saved');
 };
 
 export const saveNotes = async (
   id: string,
   fields: Partial<NoteFields> & { learned_at?: string | null }
 ): Promise<void> => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('paper_triage')
     .update({ ...fields, updated_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Triage row not found; notes not saved');
 };
 
 export const fetchThemes = async (): Promise<ThemeRow[]> => {
@@ -143,11 +170,13 @@ export const createTheme = async (userId: string, name: string): Promise<ThemeRo
 };
 
 export const updateThemeSummary = async (id: string, summary: string): Promise<void> => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('research_themes')
     .update({ summary, updated_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Theme not found; summary not saved');
 };
 
 export const deleteTheme = async (id: string): Promise<void> => {
@@ -163,10 +192,27 @@ export const fetchThemeLinks = async (): Promise<{ triage_id: string; theme_id: 
   return data ?? [];
 };
 
+export const fetchLinksForTriage = async (
+  triageId: string
+): Promise<{ triage_id: string; theme_id: string }[]> => {
+  const { data, error } = await supabase
+    .from('paper_triage_themes')
+    .select('triage_id, theme_id')
+    .eq('triage_id', triageId);
+  if (error) throw error;
+  return data ?? [];
+};
+
+// Insert-or-ignore (ON CONFLICT DO NOTHING). A plain upsert would take the
+// DO UPDATE path on a duplicate, and the link table has no UPDATE policy, so
+// re-linking an existing pair would raise an RLS error.
 export const linkTheme = async (triageId: string, themeId: string): Promise<void> => {
   const { error } = await supabase
     .from('paper_triage_themes')
-    .upsert({ triage_id: triageId, theme_id: themeId }, { onConflict: 'triage_id,theme_id' });
+    .upsert(
+      { triage_id: triageId, theme_id: themeId },
+      { onConflict: 'triage_id,theme_id', ignoreDuplicates: true }
+    );
   if (error) throw error;
 };
 
