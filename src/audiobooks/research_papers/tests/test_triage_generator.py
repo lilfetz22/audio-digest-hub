@@ -139,6 +139,17 @@ class TestGenerateCards:
         assert limiter.wait.call_count == 2
         assert limiter.record.call_count == 2
 
+    def test_failed_call_still_records_usage(self, gen, limiter):
+        gen._fallback_client.generate.side_effect = RuntimeError("boom")
+
+        assert gen.generate_cards([_paper()]) == {}
+
+        # The request was sent (possibly several times inside the fallback
+        # chain), so its input tokens must still count against the limiter.
+        limiter.wait.assert_called_once()
+        limiter.record.assert_called_once()
+        assert limiter.record.call_args[0][0] > 0
+
 
 class TestGenerateHooks:
     def test_valid_json_maps_by_url(self, gen):
