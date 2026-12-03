@@ -204,6 +204,21 @@ This marker lets the wiki ingestion engine reliably associate the original paper
 
 **Summary papers** — not passed to the transcript generator, so they are never narrated. They are sent only as `tier: "summary"` metadata to Supabase for the Research Review frontend.
 
+**No Interrogator quiz:** the old LLM-generated "Interrogator" Q&A episode was removed. Instead, `pipeline.py` appends a deterministic `=== TODAY'S TRIAGE ===` recap built by [triage_preview.py](triage_preview.py) (`build_triage_preview`, no LLM call) that lists each deep-dive title and hook and points the listener at the Research Triage page. It is omitted when no triage cards were produced.
+
+**Shared rate limiter:** [rate_limiter.py](rate_limiter.py) holds `GeminiRateLimiter` (15 RPM / 1M TPM sliding window). `run_research_pipeline.py` builds one instance and hands it to both `GeminiTranscriptGenerator` and `GeminiTriageGenerator` so their combined calls stay under the free-tier limits.
+
+### Triage Generator
+
+**File:** [triage_generator.py](triage_generator.py)
+**Class:** `GeminiTriageGenerator` (implements `TriageGenerator`)
+
+Produces the data behind the Research Triage page, always through `GeminiClientWithFallback`. Every failure is logged and non-fatal: a paper that fails simply has no card/hook, and triage errors never block the transcript or the Supabase push.
+
+- `generate_cards(deep_dive)` — one call per deep-dive paper ([prompts/triage_card_system.txt](prompts/triage_card_system.txt)). Returns `{url: card}` where a card is `{"hook", "focus_tags", "problem", "mechanism", "tradeoffs": {"latency_cost", "failure_modes", "data_requirements"}, "so_what", "exec_takeaway", "hype_check"}`.
+- `generate_hooks(papers)` — batched, 40 abstracts per call ([prompts/triage_hook_system.txt](prompts/triage_hook_system.txt)). Returns `{url: {"hook", "focus_tags"}}`.
+- `focus_tags` are restricted to `models.FOCUS_TAGS` (`agentic_engineering`, `llm_vlm_evaluation`, `supply_chain_ai`, `cv_vlm_ocr`); unknown tags are dropped. Responses are parsed defensively (code fences stripped, required keys validated).
+
 **Multi-tier API key & model fallback:**
 
 The generator supports automatic failover across multiple API keys and models to maximise uptime:
@@ -399,6 +414,7 @@ Written to `src/audiobooks/raw_content/research_digest_{YYYY-MM-DD}.txt`
 The transcript contains:
 1. **Deep-dive segments** — one per paper, each a thorough narration covering problem, methodology, results, and implications
 2. **Summary section** — grouped by Arxiv category with TTS-friendly headings, listing remaining papers with title and abstract
+3. **Triage preview** — a short `=== TODAY'S TRIAGE ===` recap (deep-dive titles + hooks, focus-tag tally, up to three tagged non-narrated papers), only when triage cards were generated
 
 ### Supabase Metadata
 
@@ -419,6 +435,8 @@ A JSON payload is POSTed to the `/research-papers` edge function containing:
   ]
 }
 ```
+
+Triage adds optional fields, omitted when unavailable: `hook` (string) and `focus_tags` (list) on every paper, and `card` (see Triage Generator) on deep-dive papers only.
 
 This feeds the Research Review frontend page where users can browse papers and implicitly provide feedback via clicks.
 
@@ -685,6 +703,9 @@ research_papers/
 ├── paper_downloader.py          # PDF/HTML → full text extraction
 ├── paper_scorer.py              # Embedding relevance scoring (active); Gemini scorer (unused)
 ├── transcript_generator.py      # Gemini Pro podcast narration
+├── triage_generator.py          # Gemini triage cards + hooks (non-fatal)
+├── triage_preview.py            # Deterministic spoken triage recap
+├── rate_limiter.py              # Shared Gemini RPM/TPM limiter
 ├── feedback.py                  # Preference profile management + Supabase feedback client
 ├── pipeline.py                  # Pipeline orchestrator (wires everything together)
 ├── run_research_pipeline.py     # CLI entry point (config loading, Gmail auth, arg parsing)
