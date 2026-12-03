@@ -20,6 +20,12 @@ class GeminiRateLimiter:
     A single instance is shared by every component that calls Gemini (the
     transcript and triage generators) so their combined traffic stays under
     the free-tier limits.
+
+    Thread-safe, but built for sequential callers: ``wait`` holds the lock
+    while it sleeps, so a concurrent ``record`` blocks until the wait ends and
+    its usage is stamped late. If the generators are ever made concurrent,
+    compute the delay under the lock, release it to sleep, then re-check
+    (for example with a ``threading.Condition``).
     """
 
     def __init__(
