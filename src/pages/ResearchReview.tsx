@@ -20,6 +20,7 @@ import {
   fetchLearned,
   fetchThemes,
   fetchTriage,
+  fetchTriageByIds,
   paperTags,
   setStatusById,
   upsertTriage,
@@ -51,6 +52,8 @@ const ResearchReview = () => {
   const [themeRefresh, setThemeRefresh] = useState(0);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [learnRow, setLearnRow] = useState<TriageRow | null>(null);
+  // Set only when the open paper belongs to a day other than the selected one.
+  const [learnPaper, setLearnPaper] = useState<Paper | undefined>(undefined);
 
   const fetchPapers = useCallback(async () => {
     const token = session?.access_token;
@@ -226,18 +229,55 @@ const ResearchReview = () => {
     }
   };
 
+  // Papers from other days are not in the selected day's list, so fetch the
+  // paper's own day when it differs.
+  const fetchDayPapers = async (date: string): Promise<Paper[]> => {
+    const token = session?.access_token;
+    if (!token) return [];
+    const response = await fetch(`${API_URL}/research-papers?date=${date}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data: DayData = await response.json();
+    return data.papers || [];
+  };
+
   const handleQueueStart = async (row: TriageRow) => {
+    // Re-read the row so the sheet never starts from a stale snapshot.
     let target = row;
-    if (row.status !== 'learn') {
+    try {
+      const [fresh] = await fetchTriageByIds([row.id]);
+      if (fresh) target = fresh;
+    } catch (error) {
+      console.error('Failed to refresh triage row:', error);
+    }
+
+    // Promote to Learn only while the paper is not yet learned. Opening the
+    // notes of a learned paper must not change its decision.
+    if (target.status !== 'learn' && !target.learned_at) {
       try {
-        await setStatusById(row.id, 'learn');
-        target = { ...row, status: 'learn' };
+        await setStatusById(target.id, 'learn');
+        target = { ...target, status: 'learn' };
         loadQueue();
       } catch (error) {
         console.error('Failed to mark Learn:', error);
         return;
       }
     }
+
+    let otherDayPaper: Paper | undefined;
+    if (target.paper_date !== selectedDate) {
+      try {
+        const dayPapers = await fetchDayPapers(target.paper_date);
+        otherDayPaper = dayPapers.find((p) => p.url === target.paper_url);
+      } catch (error) {
+        console.error('Failed to load the paper day:', error);
+      }
+    }
+    setLearnPaper(otherDayPaper);
     setLearnRow(target);
   };
 
@@ -407,7 +447,8 @@ const ResearchReview = () => {
           />
         </TabsContent>
 
-        <TabsContent value="themes">
+        {/* forceMount keeps unsaved theme-summary drafts alive when switching tabs. */}
+        <TabsContent value="themes" forceMount className="data-[state=inactive]:hidden">
           <ThemesPanel
             themes={themes}
             refreshKey={themeRefresh}
@@ -419,7 +460,13 @@ const ResearchReview = () => {
       {user && (
         <LearnSession
           row={learnRow}
-          paper={learnRow ? papers.find((p) => p.url === learnRow.paper_url) : undefined}
+          paper={
+            learnRow
+              ? learnRow.paper_date === selectedDate
+                ? papers.find((p) => p.url === learnRow.paper_url)
+                : learnPaper
+              : undefined
+          }
           userId={user.id}
           themes={themes}
           onThemeCreated={(t) => setThemes((prev) => [...prev, t].sort((a, b) => a.name.localeCompare(b.name)))}
@@ -429,7 +476,16 @@ const ResearchReview = () => {
             loadQueue();
             loadTriage();
           }}
-          onClose={() => setLearnRow(null)}
+          onNotesPersisted={() => {
+            // Notes are stored even though a theme link failed. Refresh the lists
+            // so nothing shows stale data, and leave the sheet open for a retry.
+            loadQueue();
+            loadTriage();
+          }}
+          onClose={() => {
+            setLearnRow(null);
+            setLearnPaper(undefined);
+          }}
         />
       )}
     </div>
