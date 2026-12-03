@@ -3,6 +3,14 @@
 from dataclasses import dataclass, field
 from typing import Optional, Literal
 
+# Fixed vocabulary of focus areas used to tag papers during triage.
+FOCUS_TAGS = (
+    "agentic_engineering",
+    "llm_vlm_evaluation",
+    "supply_chain_ai",
+    "cv_vlm_ocr",
+)
+
 
 @dataclass
 class PaperReference:
