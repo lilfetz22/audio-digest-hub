@@ -57,7 +57,7 @@ export const Layout = ({ children }: LayoutProps) => {
                 onClick={() => navigate('/research-review')}
               >
                 <FlaskConical className="h-4 w-4 mr-2" />
-                Research Review
+                Research Triage
               </Button>
               <Button
                 variant={location.pathname === '/settings' ? 'default' : 'ghost'}
