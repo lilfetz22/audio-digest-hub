@@ -1,7 +1,7 @@
 """Abstract base classes for the research papers pipeline."""
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from .models import PaperReference, PaperContent, ScoredPaper
 
@@ -75,6 +75,36 @@ class TranscriptGenerator(ABC):
 
         Returns:
             Complete transcript text.
+        """
+        ...
+
+
+class TriageGenerator(ABC):
+    """Contract for producing triage cards and one-line hooks for papers."""
+
+    @abstractmethod
+    def generate_cards(self, deep_dive: List[PaperContent]) -> Dict[str, dict]:
+        """Generate a full triage card per deep-dive paper.
+
+        Args:
+            deep_dive: Papers with full text.
+
+        Returns:
+            Dict keyed by paper URL. Papers that fail are omitted; this method
+            must not raise.
+        """
+        ...
+
+    @abstractmethod
+    def generate_hooks(self, papers: List[PaperReference]) -> Dict[str, dict]:
+        """Generate a one-sentence hook and focus tags per paper.
+
+        Args:
+            papers: Papers (typically the summary tier) with abstracts.
+
+        Returns:
+            Dict keyed by paper URL of ``{"hook": str, "focus_tags": [str]}``.
+            Papers that fail are omitted; this method must not raise.
         """
         ...
 

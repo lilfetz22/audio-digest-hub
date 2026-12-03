@@ -74,8 +74,9 @@ class TestPerPaperGeneration:
 
         result = generator.generate(deep_dive_papers, "2026-03-14")
 
-        # Should be called once per deep-dive paper plus once for interrogator episode
-        assert mock_client.models.generate_content.call_count == len(deep_dive_papers) + 1
+        # Exactly one call per deep-dive paper (no Interrogator episode any more)
+        assert mock_client.models.generate_content.call_count == len(deep_dive_papers)
+        assert "INTERROGATOR" not in result
 
     @patch("research_papers.gemini_client.genai")
     def test_empty_deep_dive_returns_empty_string(
@@ -98,11 +99,10 @@ class TestPerPaperGeneration:
         mock_client = MagicMock()
         mock_genai.Client.return_value = mock_client
 
-        # Return different transcripts for each paper, plus one for the interrogator
+        # Return a different transcript for each paper
         mock_client.models.generate_content.side_effect = [
             MagicMock(text="Deep dive on Agent-Based Optimization."),
             MagicMock(text="Deep dive on Foundation Model for Code."),
-            MagicMock(text="Interrogator episode text."),
         ]
 
         result = generator.generate(deep_dive_papers, "2026-03-14")
@@ -157,6 +157,22 @@ class TestRateLimiting:
         generator._record_usage(5000)
         assert len(generator._token_usage) == 1
         assert generator._token_usage[0][1] == 5000
+
+
+class TestSharedRateLimiter:
+    """The generator delegates to an injectable, shareable limiter."""
+
+    def test_uses_injected_limiter(self):
+        from research_papers.rate_limiter import GeminiRateLimiter
+
+        limiter = MagicMock(spec=GeminiRateLimiter)
+        gen = GeminiTranscriptGenerator(api_key="k", rate_limiter=limiter)
+
+        gen._wait_for_rate_limit(123)
+        gen._record_usage(456)
+
+        limiter.wait.assert_called_once_with(123)
+        limiter.record.assert_called_once_with(456)
 
 
 class TestOutputFormatting:

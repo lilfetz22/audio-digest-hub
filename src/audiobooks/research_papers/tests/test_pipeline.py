@@ -514,3 +514,189 @@ class TestErrorHandling:
 
         # Should not crash — feedback failure is non-fatal
         pipeline.run("2026-03-14")
+
+
+class TestTriageIntegration:
+    """Triage cards/hooks: payload fields, preview append, non-fatal failures."""
+
+    DEEP_URLS = [
+        "https://arxiv.org/abs/2603.12345",
+        "https://arxiv.org/abs/2603.12351",
+        "https://arxiv.org/abs/2603.12346",
+    ]
+
+    def _setup(self, mock_deps, sample_papers, tmp_path):
+        mock_deps["output_dir"] = str(tmp_path)
+        mock_deps["triage_generator"] = MagicMock()
+        mock_deps["feedback_client"].fetch_clicked_papers.return_value = []
+        mock_deps["feedback_manager"].load_profile.return_value = ""
+        mock_deps["email_parser"].fetch_papers.return_value = sample_papers
+        scores = [9, 7, 3, 8, 5, 6]
+        mock_deps["paper_scorer"].score.return_value = [
+            ScoredPaper(paper=p, score=s, tier="summary", reasoning="")
+            for p, s in zip(sample_papers, scores)
+        ]
+        mock_deps["paper_downloader"].extract.side_effect = lambda p: PaperContent(
+            url=p.url, title=p.title, abstract=p.abstract, full_text="text", source=p.source
+        )
+        mock_deps["transcript_generator"].generate.return_value = "Transcript body"
+        return ResearchPaperPipeline(**mock_deps)
+
+    @staticmethod
+    def _card(tags=("agentic_engineering",)):
+        return {
+            "hook": "Card hook.",
+            "focus_tags": list(tags),
+            "problem": "p",
+            "mechanism": "m",
+            "tradeoffs": {"latency_cost": "l", "failure_modes": "f", "data_requirements": "d"},
+            "so_what": "s",
+            "exec_takeaway": "e",
+            "hype_check": "h",
+        }
+
+    @patch("research_papers.pipeline.requests")
+    def test_payload_includes_hook_tags_and_card(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
+        hf_url = sample_papers[5].url
+        tri.generate_hooks.return_value = {
+            hf_url: {"hook": "HF hook.", "focus_tags": ["cv_vlm_ocr"]}
+        }
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        papers = {p["url"]: p for p in mock_requests.post.call_args[1]["json"]["papers"]}
+        for u in self.DEEP_URLS:
+            assert papers[u]["card"]["so_what"] == "s"
+            assert papers[u]["hook"] == "Card hook."
+            assert papers[u]["focus_tags"] == ["agentic_engineering"]
+        assert papers[hf_url]["hook"] == "HF hook."
+        assert papers[hf_url]["focus_tags"] == ["cv_vlm_ocr"]
+        assert "card" not in papers[hf_url]
+        # Summary paper with no hook: fields are omitted, not null.
+        low = papers[sample_papers[2].url]
+        assert "hook" not in low and "focus_tags" not in low and "card" not in low
+
+    @patch("research_papers.pipeline.requests")
+    def test_no_triage_generator_payload_unchanged(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        pipe.triage_generator = None
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        for p in mock_requests.post.call_args[1]["json"]["papers"]:
+            assert not {"hook", "focus_tags", "card"} & set(p)
+
+    @patch("research_papers.pipeline.requests")
+    def test_triage_failure_does_not_block_transcript_or_push(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        tri.generate_cards.side_effect = RuntimeError("cards down")
+        tri.generate_hooks.side_effect = RuntimeError("hooks down")
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        out = tmp_path / "research_digest_2026-03-14.txt"
+        assert out.read_text(encoding="utf-8") == "Transcript body"
+        mock_requests.post.assert_called_once()
+
+    @patch("research_papers.pipeline.requests")
+    def test_preview_appended_to_transcript(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
+        tri.generate_hooks.return_value = {}
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        text = (tmp_path / "research_digest_2026-03-14.txt").read_text(encoding="utf-8")
+        assert text.startswith("Transcript body")
+        assert "=== TODAY'S TRIAGE ===" in text
+        assert "Card hook." in text
+        assert "three papers on agentic engineering" in text
+
+    @patch("research_papers.pipeline.requests")
+    def test_no_cards_means_no_preview(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        tri.generate_cards.return_value = {}
+        tri.generate_hooks.return_value = {}
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        text = (tmp_path / "research_digest_2026-03-14.txt").read_text(encoding="utf-8")
+        assert text == "Transcript body"
+
+    @patch("research_papers.pipeline.requests")
+    def test_hooks_requested_for_summary_papers_when_all_cards_exist(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
+        tri.generate_hooks.return_value = {}
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        hook_urls = {r.url for r in tri.generate_hooks.call_args[0][0]}
+        assert hook_urls.isdisjoint(self.DEEP_URLS)
+        assert len(hook_urls) == 3
+
+    @patch("research_papers.pipeline.requests")
+    def test_deep_dive_without_card_also_gets_a_hook(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        # Every card failed, so the narrated papers go through the hook pass too.
+        tri.generate_cards.return_value = {}
+        tri.generate_hooks.side_effect = lambda papers: {
+            p.url: {"hook": f"Hook for {p.url}", "focus_tags": []} for p in papers
+        }
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        hook_urls = {r.url for r in tri.generate_hooks.call_args[0][0]}
+        assert set(self.DEEP_URLS) <= hook_urls
+        assert len(hook_urls) == 6
+        pushed = {
+            p["url"]: p for p in mock_requests.post.call_args[1]["json"]["papers"]
+        }
+        for url in self.DEEP_URLS:
+            assert pushed[url]["hook"] == f"Hook for {url}"
+            assert "card" not in pushed[url]
+
+    @patch("research_papers.pipeline.requests")
+    def test_failed_transcript_never_reaches_triage(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        mock_deps["transcript_generator"].generate.side_effect = RuntimeError("quota")
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        # Triage runs after the transcript, so it cannot spend quota the
+        # transcript needs, and a failed transcript skips it entirely.
+        tri.generate_cards.assert_not_called()
+        tri.generate_hooks.assert_not_called()

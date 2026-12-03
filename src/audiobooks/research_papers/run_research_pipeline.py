@@ -23,7 +23,9 @@ from research_papers.email_parser import ArxivHFEmailParser
 from research_papers.paper_downloader import PaperContentDownloader
 from research_papers.paper_scorer import EmbeddingPaperScorer
 from research_papers.paths import RAW_CONTENT_DIR
+from research_papers.rate_limiter import GeminiRateLimiter
 from research_papers.transcript_generator import GeminiTranscriptGenerator
+from research_papers.triage_generator import GeminiTriageGenerator
 from research_papers.feedback import PreferenceProfileManager, FeedbackClient
 from research_papers.pipeline import ResearchPaperPipeline
 
@@ -241,12 +243,24 @@ def main():
         top_n=config["top_n_threshold"],
         interest_profile_path=interest_profile_path,
     )
+    # One limiter shared by both generators so transcript + triage calls
+    # together stay under the Gemini free-tier request/token limits.
+    rate_limiter = GeminiRateLimiter()
     transcript_generator = GeminiTranscriptGenerator(
         api_key=config["gemini_api_key"],
         model_name=config["generation_model"],
         backup_api_key=config.get("backup_api_key"),
         openrouter_api_key=config.get("openrouter_api_key"),
         openrouter_model=config.get("openrouter_model"),
+        rate_limiter=rate_limiter,
+    )
+    triage_generator = GeminiTriageGenerator(
+        api_key=config["gemini_api_key"],
+        model_name=config["generation_model"],
+        backup_api_key=config.get("backup_api_key"),
+        openrouter_api_key=config.get("openrouter_api_key"),
+        openrouter_model=config.get("openrouter_model"),
+        rate_limiter=rate_limiter,
     )
     feedback_manager = PreferenceProfileManager(
         profile_path=profile_path,
@@ -269,6 +283,7 @@ def main():
         api_key=config["api_key"],
         output_dir=output_dir,
         top_n_deep_dive=config["top_n_deep_dive"],
+        triage_generator=triage_generator,
     )
 
     # Run pipeline for each date. Wiki ingestion is intentionally not run

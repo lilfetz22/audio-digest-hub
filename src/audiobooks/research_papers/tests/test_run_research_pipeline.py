@@ -97,6 +97,8 @@ def _patch_main(mocker, monkeypatch, argv):
         "PaperContentDownloader",
         "EmbeddingPaperScorer",
         "GeminiTranscriptGenerator",
+        "GeminiTriageGenerator",
+        "GeminiRateLimiter",
         "PreferenceProfileManager",
         "FeedbackClient",
     ):
@@ -186,3 +188,22 @@ def test_main_continues_after_a_date_fails(mocker, monkeypatch):
     rrp.main()  # must not raise
 
     assert _processed_dates(mock_pipeline) == ["2026-08-11", "2026-08-12"]
+
+
+def test_main_shares_one_rate_limiter_between_generators(mocker, monkeypatch):
+    """Transcript and triage generators must receive the same limiter instance
+    so their combined requests stay under the free-tier RPM/TPM."""
+    mock_pipeline_cls = None
+    _patch_main(mocker, monkeypatch, ["script", "--date", "2026-08-01"])
+    mock_pipeline_cls = rrp.ResearchPaperPipeline
+
+    rrp.main()
+
+    limiter = rrp.GeminiRateLimiter.return_value
+    assert rrp.GeminiRateLimiter.call_count == 1
+    assert rrp.GeminiTranscriptGenerator.call_args.kwargs["rate_limiter"] is limiter
+    assert rrp.GeminiTriageGenerator.call_args.kwargs["rate_limiter"] is limiter
+    assert (
+        mock_pipeline_cls.call_args.kwargs["triage_generator"]
+        is rrp.GeminiTriageGenerator.return_value
+    )

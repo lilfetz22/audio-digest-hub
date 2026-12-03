@@ -14,9 +14,11 @@ from .interfaces import (
     PaperScorer,
     TranscriptGenerator,
     FeedbackStore,
+    TriageGenerator,
 )
 from .models import PaperReference, PaperContent, ScoredPaper
 from .feedback import FeedbackClient
+from .triage_preview import build_triage_preview
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +39,7 @@ class ResearchPaperPipeline:
         api_key: str,
         output_dir: str = "raw_content",
         top_n_deep_dive: int = 10,
+        triage_generator: Optional[TriageGenerator] = None,
     ):
         self.email_parser = email_parser
         self.paper_downloader = paper_downloader
@@ -49,6 +52,7 @@ class ResearchPaperPipeline:
         self.api_key = api_key
         self.output_dir = output_dir
         self.top_n_deep_dive = top_n_deep_dive
+        self.triage_generator = triage_generator
 
     def run(self, date_str: str) -> None:
         """Run the full pipeline for a given date.
@@ -60,7 +64,9 @@ class ResearchPaperPipeline:
             4. Score all papers (HuggingFace + Arxiv) together
             5. Select top N papers for deep_dive, rest become summary
             6. Download full content for deep_dive papers
-            7. Generate transcript
+            7. Generate transcript (must succeed for the run to continue)
+            7a. Generate triage cards + hooks (optional, non-fatal)
+            7b. Append triage preview when cards exist (optional, non-fatal)
             8. Save transcript to output_dir
             9. Push paper metadata to Supabase
         """
@@ -147,7 +153,8 @@ class ResearchPaperPipeline:
             logger.warning("No deep-dive papers available for transcript generation")
             return
 
-        # Step 7: Generate transcript
+        # Step 7: Generate transcript. This runs before triage so that triage
+        # calls cannot use up the Gemini quota the transcript needs.
         try:
             transcript = self.transcript_generator.generate(
                 deep_dive_content, date_str
@@ -156,6 +163,36 @@ class ResearchPaperPipeline:
             logger.error(f"Transcript generation failed: {e}", exc_info=True)
             return
 
+        # Step 7a: Triage cards (deep-dive) and hooks (everything else).
+        # Failures here must never block the transcript or the metadata push.
+        # Deep-dive papers whose card failed also get a hook, so the UI is not blank.
+        cards: Dict[str, dict] = {}
+        hooks: Dict[str, dict] = {}
+        if self.triage_generator is not None:
+            try:
+                cards = self.triage_generator.generate_cards(deep_dive_content) or {}
+            except Exception as e:
+                logger.warning(f"Triage card generation failed: {e}")
+            missing_cards = [p for p in deep_dive_content if p.url not in cards]
+            try:
+                hooks = (
+                    self.triage_generator.generate_hooks(summary_refs + missing_cards)
+                    or {}
+                )
+            except Exception as e:
+                logger.warning(f"Triage hook generation failed: {e}")
+            logger.info(f"Triage: {len(cards)} cards, {len(hooks)} hooks")
+
+        # Step 7b: Append the deterministic triage preview (no LLM call)
+        try:
+            preview = build_triage_preview(
+                deep_dive_content, cards, summary_refs, hooks, url_to_score
+            )
+            if preview:
+                transcript += "\n\n" + preview
+        except Exception as e:
+            logger.warning(f"Triage preview failed: {e}")
+
         # Step 8: Save transcript
         os.makedirs(self.output_dir, exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
@@ -163,7 +200,9 @@ class ResearchPaperPipeline:
         logger.info(f"Saved transcript to {output_path}")
 
         # Step 9: Push metadata to Supabase
-        self._push_metadata(date_str, deep_dive_content, summary_refs, url_to_score)
+        self._push_metadata(
+            date_str, deep_dive_content, summary_refs, url_to_score, cards, hooks
+        )
 
         logger.info(f"=== Pipeline completed for {date_str} ===")
 
@@ -177,42 +216,65 @@ class ResearchPaperPipeline:
         except Exception as e:
             logger.warning(f"Failed to update feedback: {e}")
 
+    @staticmethod
+    def _add_hook_fields(entry: dict, source: Optional[dict]) -> None:
+        """Copy ``hook``/``focus_tags`` from a card or hook entry, if present."""
+        if not source:
+            return
+        if source.get("hook"):
+            entry["hook"] = source["hook"]
+        if "focus_tags" in source:
+            entry["focus_tags"] = source["focus_tags"]
+
     def _push_metadata(
         self,
         date_str: str,
         deep_dive: List[PaperContent],
         summary: List[PaperReference],
         url_to_score: Optional[Dict[str, float]] = None,
+        cards: Optional[Dict[str, dict]] = None,
+        hooks: Optional[Dict[str, dict]] = None,
     ) -> None:
-        """Push paper metadata to Supabase edge function."""
+        """Push paper metadata to Supabase edge function.
+
+        ``hook`` and ``focus_tags`` are added to every paper that has them;
+        ``card`` only to deep-dive papers. Missing values are omitted.
+        """
         score_map = url_to_score or {}
+        card_map = cards or {}
+        hook_map = hooks or {}
         papers_data = []
 
         for paper in deep_dive:
-            papers_data.append(
-                {
-                    "url": paper.url,
-                    "title": paper.title,
-                    "abstract": paper.abstract,
-                    "score": score_map.get(paper.url, 10.0),
-                    "tier": "deep_dive",
-                    "source": paper.source,
-                    "clicked": False,
-                }
-            )
+            entry = {
+                "url": paper.url,
+                "title": paper.title,
+                "abstract": paper.abstract,
+                "score": score_map.get(paper.url, 10.0),
+                "tier": "deep_dive",
+                "source": paper.source,
+                "clicked": False,
+            }
+            card = card_map.get(paper.url)
+            if card:
+                entry["card"] = card
+                self._add_hook_fields(entry, card)
+            else:
+                self._add_hook_fields(entry, hook_map.get(paper.url))
+            papers_data.append(entry)
 
         for paper in summary:
-            papers_data.append(
-                {
-                    "url": paper.url,
-                    "title": paper.title,
-                    "abstract": paper.abstract,
-                    "score": score_map.get(paper.url, 0.0),
-                    "tier": "summary",
-                    "source": paper.source,
-                    "clicked": False,
-                }
-            )
+            entry = {
+                "url": paper.url,
+                "title": paper.title,
+                "abstract": paper.abstract,
+                "score": score_map.get(paper.url, 0.0),
+                "tier": "summary",
+                "source": paper.source,
+                "clicked": False,
+            }
+            self._add_hook_fields(entry, hook_map.get(paper.url))
+            papers_data.append(entry)
 
         payload = {"date": date_str, "papers": papers_data}
 

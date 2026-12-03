@@ -77,13 +77,15 @@ npx supabase gen types typescript --project-id fpflgstvoztlbmowvpeo > src/integr
 
 Do not author migrations locally and push them up.
 
+**One deliberate exception: `20261202120000_paper_triage.sql`.** The Research Triage tables (`paper_triage`, `research_themes`, `paper_triage_themes`) were written by hand because the Supabase CLI can't be installed on the dev machine, so the file was authored locally and then run in the dashboard SQL editor. It is idempotent (`if not exists` / `drop policy if exists`), so re-running it is safe. For the same reason the three tables in `src/integrations/supabase/types.ts` were **hand-added** rather than generated; the next `supabase gen types` run on a machine that has the CLI will overwrite them with the same shape.
+
 ## Architecture
 
 ### Daily data flow
 
 ```
 Gmail ──┬─ arxiv/HF digest emails ─→ research_papers pipeline ─→ raw_content/research_digest_{date}.txt
-        │                                     └─→ paper metadata POST → Supabase /research-papers
+        │                                     └─→ paper metadata (+ triage hooks/cards) POST → Supabase /research-papers
         └─ newsletter emails ────────────────────────┐
                                                      ▼
                               generate_audiobook.py: emails + raw_content/*.txt for the date
@@ -134,6 +136,18 @@ Two things worth knowing before editing:
 - **`dedup.py` maintains a 14-day rolling window** in `seen_papers.csv`, which is **committed to the repo** by the GitHub Actions workflow so dedup state survives between runs. That is why the commit log is full of `chore: update seen_papers.csv [skip ci]`.
 
 All Gemini calls go through `gemini_client.GeminiClientWithFallback`, which walks primary key → backup key → paid key, each across a model chain, treating 429 as "skip to next key tier immediately" rather than burning retries. Add new LLM calls through this class, not a raw `genai.Client`.
+
+`rate_limiter.GeminiRateLimiter` enforces the free-tier 15 RPM / 1M TPM budget. `run_research_pipeline.py` builds **one** instance and hands it to both `GeminiTranscriptGenerator` and `GeminiTriageGenerator`, so the two stay under the limit *together*. Give any new Gemini caller in this subsystem that same instance rather than a fresh limiter.
+
+### Research Triage
+
+Audio is for breadth; triage is how a paper actually gets learned. The transcript used to end with an LLM-generated "Interrogator" quiz; that is **gone** (`prompts/interrogator_qa_system.txt` deleted). In its place:
+
+- **Pipeline side.** `GeminiTriageGenerator` (`triage_generator.py`, behind the `TriageGenerator` ABC) produces a full card per deep-dive paper (`hook`, `focus_tags`, `problem`, `mechanism`, `tradeoffs`, `so_what`, `exec_takeaway`, `hype_check`) and, in batches of ~40, a one-sentence `hook` + `focus_tags` for every other paper. Tags come from `models.FOCUS_TAGS` (`agentic_engineering`, `llm_vlm_evaluation`, `supply_chain_ai`, `cv_vlm_ocr`). Every failure is logged and non-fatal: triage can never block the transcript, the audio, or the metadata push.
+- **Audio side.** `triage_preview.build_triage_preview()` is a pure function (no LLM call) that appends a `=== TODAY'S TRIAGE ===` recap to the transcript and points the listener at the triage page. It returns `""` when no deep-dive paper has a card. It carries no `WIKI_SOURCE_URL` marker, same as the old quiz section.
+- **Data split.** The pipeline-produced feed is immutable and stays in the `research-papers` Storage bucket as one JSON per day (`hook`, `focus_tags` on every paper, `card` on deep-dive papers; all optional, so days from before this feature simply lack them). **Triage state is owned by the browser** and lives in Postgres with owner-only RLS: `paper_triage` (status `learn`/`later`/`skip`, five note fields, `learned_at`), `research_themes`, and the `paper_triage_themes` link table. Nothing in the Python pipeline reads or writes those tables, and the `research-papers` edge function needed no change.
+- **Frontend.** `/research-review` (nav label "Research Triage") is `src/pages/ResearchReview.tsx` plus `src/components/triage/`. `triageApi.ts` talks to Supabase directly and sets `updated_at` itself on every write, because the tables have **no `updated_at` trigger**. The "Reveal AI breakdown" button in `LearnSession` stays disabled until the user has typed their own notes; that gate is the point of the feature, so don't loosen it.
+- **Not wired yet:** Learn/Later picks do not feed back into paper scoring. `FeedbackClient` still only sees the legacy `clicked` flag.
 
 ### wiki_engine
 
