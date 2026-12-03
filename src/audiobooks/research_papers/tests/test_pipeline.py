@@ -645,12 +645,12 @@ class TestTriageIntegration:
         assert text == "Transcript body"
 
     @patch("research_papers.pipeline.requests")
-    def test_hooks_requested_for_summary_papers_only(
+    def test_hooks_requested_for_summary_papers_when_all_cards_exist(
         self, mock_requests, mock_deps, sample_papers, tmp_path
     ):
         pipe = self._setup(mock_deps, sample_papers, tmp_path)
         tri = mock_deps["triage_generator"]
-        tri.generate_cards.return_value = {}
+        tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
         tri.generate_hooks.return_value = {}
         mock_requests.post.return_value = MagicMock(status_code=200)
 
@@ -659,3 +659,44 @@ class TestTriageIntegration:
         hook_urls = {r.url for r in tri.generate_hooks.call_args[0][0]}
         assert hook_urls.isdisjoint(self.DEEP_URLS)
         assert len(hook_urls) == 3
+
+    @patch("research_papers.pipeline.requests")
+    def test_deep_dive_without_card_also_gets_a_hook(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        # Every card failed, so the narrated papers go through the hook pass too.
+        tri.generate_cards.return_value = {}
+        tri.generate_hooks.side_effect = lambda papers: {
+            p.url: {"hook": f"Hook for {p.url}", "focus_tags": []} for p in papers
+        }
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        hook_urls = {r.url for r in tri.generate_hooks.call_args[0][0]}
+        assert set(self.DEEP_URLS) <= hook_urls
+        assert len(hook_urls) == 6
+        pushed = {
+            p["url"]: p for p in mock_requests.post.call_args[1]["json"]["papers"]
+        }
+        for url in self.DEEP_URLS:
+            assert pushed[url]["hook"] == f"Hook for {url}"
+            assert "card" not in pushed[url]
+
+    @patch("research_papers.pipeline.requests")
+    def test_failed_transcript_never_reaches_triage(
+        self, mock_requests, mock_deps, sample_papers, tmp_path
+    ):
+        pipe = self._setup(mock_deps, sample_papers, tmp_path)
+        tri = mock_deps["triage_generator"]
+        mock_deps["transcript_generator"].generate.side_effect = RuntimeError("quota")
+        mock_requests.post.return_value = MagicMock(status_code=200)
+
+        pipe.run("2026-03-14")
+
+        # Triage runs after the transcript, so it cannot spend quota the
+        # transcript needs, and a failed transcript skips it entirely.
+        tri.generate_cards.assert_not_called()
+        tri.generate_hooks.assert_not_called()
