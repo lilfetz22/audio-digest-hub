@@ -93,6 +93,120 @@ export type Database = {
         }
         Relationships: []
       }
+      paper_triage: {
+        Row: {
+          created_at: string
+          focus_tags: string[]
+          id: string
+          learned_at: string | null
+          note_mechanism: string | null
+          note_problem: string | null
+          note_so_what: string | null
+          paper_date: string
+          paper_url: string
+          status: string
+          teach_exec: string | null
+          teach_technical: string | null
+          tier: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          focus_tags?: string[]
+          id?: string
+          learned_at?: string | null
+          note_mechanism?: string | null
+          note_problem?: string | null
+          note_so_what?: string | null
+          paper_date: string
+          paper_url: string
+          status: string
+          teach_exec?: string | null
+          teach_technical?: string | null
+          tier: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          focus_tags?: string[]
+          id?: string
+          learned_at?: string | null
+          note_mechanism?: string | null
+          note_problem?: string | null
+          note_so_what?: string | null
+          paper_date?: string
+          paper_url?: string
+          status?: string
+          teach_exec?: string | null
+          teach_technical?: string | null
+          tier?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      paper_triage_themes: {
+        Row: {
+          theme_id: string
+          triage_id: string
+        }
+        Insert: {
+          theme_id: string
+          triage_id: string
+        }
+        Update: {
+          theme_id?: string
+          triage_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paper_triage_themes_theme_id_fkey"
+            columns: ["theme_id"]
+            isOneToOne: false
+            referencedRelation: "research_themes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paper_triage_themes_triage_id_fkey"
+            columns: ["triage_id"]
+            isOneToOne: false
+            referencedRelation: "paper_triage"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      research_themes: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          summary: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
