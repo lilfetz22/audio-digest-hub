@@ -258,8 +258,6 @@ def main():
         top_n=config["top_n_threshold"],
         interest_profile_path=interest_profile_path,
     )
-    # One limiter shared by both generators so transcript + triage calls
-    # together stay under the Gemini free-tier request/token limits.
     # One client (one connection pool) and one limiter shared by every LLM caller.
     llm_client = build_llm_client(
         openrouter_api_key=config["openrouter_api_key"],
