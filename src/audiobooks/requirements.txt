@@ -1,4 +1,6 @@
 requests
+httpx
+google-genai
 # mcp 2.0.0 renamed the exception class McpError -> MCPError and changed its
 # constructor signature (code, message, data=...) instead of (ErrorData). Pin
 # below that until wiki_engine/mcp_server.py and its tests are ported to the
@@ -16,7 +18,6 @@ numpy
 tqdm
 torch
 torchaudio
-google-genai
 pymupdf
 beautifulsoup4
 sentence-transformers
