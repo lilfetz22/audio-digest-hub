@@ -1,47 +1,35 @@
-"""Transcript generator using Gemini (sequential realtime calls with rate limiting)."""
+"""Transcript generator using OpenRouter (sequential calls with rate limiting)."""
 
 import logging
 from itertools import zip_longest
 from pathlib import Path
 from typing import List
 
-from .gemini_client import GeminiClientWithFallback
-from .interfaces import TranscriptGenerator
+from .interfaces import LLMClient, TranscriptGenerator
 from .models import PaperContent
-from .rate_limiter import CHARS_PER_TOKEN, GeminiRateLimiter
+from .rate_limiter import CHARS_PER_TOKEN, RateLimiter
 
 logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 
-class GeminiTranscriptGenerator(TranscriptGenerator):
-    """Generates podcast transcripts using Gemini.
+class OpenRouterTranscriptGenerator(TranscriptGenerator):
+    """Generates podcast transcripts through OpenRouter.
 
-    Each deep-dive paper is sent individually via sequential realtime API calls
-    with rate limiting to stay within the free tier (15 RPM, 1M TPM).
+    Each deep-dive paper is sent individually via sequential API calls with
+    rate limiting to stay within OpenRouter's free-model limits.
     """
 
     def __init__(
         self,
-        api_key: str,
-        model_name: str = "gemini-3.1-flash-lite-preview",
-        backup_api_key: str | None = None,
-        openrouter_api_key: str | None = None,
-        openrouter_model: str | None = None,
-        rate_limiter: GeminiRateLimiter | None = None,
+        llm_client: LLMClient,
+        rate_limiter: RateLimiter | None = None,
     ):
-        self.model_name = model_name
-        self._fallback_client = GeminiClientWithFallback(
-            api_key=api_key,
-            model_name=model_name,
-            backup_api_key=backup_api_key,
-            openrouter_api_key=openrouter_api_key,
-            openrouter_model=openrouter_model,
-        )
-        # Share one limiter with other Gemini callers (e.g. the triage
-        # generator) so their combined traffic respects the free-tier limits.
-        self._rate_limiter = rate_limiter or GeminiRateLimiter()
+        self._llm_client = llm_client
+        # Share one limiter with other LLM callers (e.g. the triage generator)
+        # so their combined traffic respects the free-model limits.
+        self._rate_limiter = rate_limiter or RateLimiter()
 
     @property
     def _request_timestamps(self) -> List[float]:
@@ -92,7 +80,7 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
                     f"Generating transcript for paper {i + 1}/{len(deep_dive_papers)}: "
                     f"{paper.title}"
                 )
-                transcript = self._fallback_client.generate(prompt, system_prompt)
+                transcript = self._llm_client.generate(prompt, system_prompt)
                 deep_dive_transcripts.append(transcript)
 
                 # Log estimated token usage for the response as well
@@ -138,7 +126,7 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
         return "\n".join(sections)
 
     def _wait_for_rate_limit(self, estimated_tokens: int) -> None:
-        """Block until sending another request would stay within free-tier limits."""
+        """Block until sending another request would stay within the rate limits."""
         self._rate_limiter.wait(estimated_tokens)
 
     def _record_usage(self, token_count: int) -> None:
