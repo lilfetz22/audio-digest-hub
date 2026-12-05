@@ -127,6 +127,11 @@ jobs:
       # 6. Run the pipeline
       # -----------------------------------------------------------------------
       - name: Run pipeline
+        # Successful runs have taken up to ~155 min. Keep this under the job's
+        # 180-min limit so a hang fails this step and the always() steps
+        # (token persist, log upload) still run, instead of the whole job
+        # being cancelled with no logs for the stuck part.
+        timeout-minutes: 170
         run: |
           if [ "${{ github.event.inputs.skip_cleanup }}" = "true" ]; then
             python pipeline.py --skip-cleanup
