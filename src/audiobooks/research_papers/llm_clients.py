@@ -110,8 +110,21 @@ class GeminiFallbackClient:
         raise RuntimeError(f"Gemini model {self.model} failed after retries.")
 
 
+# Failures that mean "this provider could not answer", as opposed to a bug in
+# our own code. Only these are routed to the fallback; a TypeError or
+# AttributeError propagates so a broken primary cannot hide behind Gemini.
+# RuntimeError covers EmptyResponseError and the retry loops' exhaustion error.
+PROVIDER_ERRORS = (
+    httpx.HTTPError,  # HTTPStatusError (4xx/5xx) and TransportError
+    EmptyResponseError,
+    RuntimeError,
+    OSError,
+    genai_errors.APIError,
+)
+
+
 class FallbackLLMClient:
-    """Tries ``primary``; on any failure retries the same call once on ``fallback``."""
+    """Tries ``primary``; on a provider failure retries the call once on ``fallback``."""
 
     def __init__(self, primary: LLMClient, fallback: LLMClient | None = None) -> None:
         self.primary = primary
@@ -125,14 +138,20 @@ class FallbackLLMClient:
     ) -> str:
         try:
             return self.primary.generate(user_prompt, system_prompt, response_format)
-        except Exception as e:
+        except PROVIDER_ERRORS as primary_error:
             if self.fallback is None:
                 raise
             logger.warning(
-                f"Primary LLM failed ({type(e).__name__}: {e}). "
+                f"Primary LLM failed ({type(primary_error).__name__}: {primary_error}). "
                 f"Retrying on fallback..."
             )
-        return self.fallback.generate(user_prompt, system_prompt, response_format)
+            try:
+                return self.fallback.generate(
+                    user_prompt, system_prompt, response_format
+                )
+            except Exception as fallback_error:
+                # Keep the OpenRouter failure visible in the traceback too.
+                raise fallback_error from primary_error
 
 
 def build_llm_client(

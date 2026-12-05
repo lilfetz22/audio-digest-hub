@@ -89,6 +89,67 @@ def test_fallback_failure_propagates():
         FallbackLLMClient(primary, fallback).generate("u")
 
 
+def test_both_fail_keeps_primary_as_cause():
+    primary, fallback = MagicMock(), MagicMock()
+    primary.generate.side_effect = httpx.ConnectError("or down")
+    fallback.generate.side_effect = RuntimeError("gemini down")
+
+    with pytest.raises(RuntimeError, match="gemini down") as excinfo:
+        FallbackLLMClient(primary, fallback).generate("u")
+    assert isinstance(excinfo.value.__cause__, httpx.ConnectError)
+
+
+def test_keyboard_interrupt_is_not_routed_to_fallback():
+    primary, fallback = MagicMock(), MagicMock()
+    primary.generate.side_effect = KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        FallbackLLMClient(primary, fallback).generate("u")
+    fallback.generate.assert_not_called()
+
+
+@pytest.mark.parametrize("bug", [TypeError("bad signature"), AttributeError("nope")])
+def test_programming_errors_are_not_routed_to_fallback(bug):
+    primary, fallback = MagicMock(), MagicMock()
+    primary.generate.side_effect = bug
+
+    with pytest.raises(type(bug)):
+        FallbackLLMClient(primary, fallback).generate("u")
+    fallback.generate.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        EmptyResponseError("empty"),
+        httpx.ReadTimeout("slow"),
+        OSError("socket"),
+        RuntimeError("exhausted"),
+        _server_error(503),
+        _client_error(400),
+    ],
+)
+def test_provider_errors_fall_back(failure):
+    primary, fallback = MagicMock(), MagicMock()
+    primary.generate.side_effect = failure
+    fallback.generate.return_value = "from fallback"
+
+    assert FallbackLLMClient(primary, fallback).generate("u") == "from fallback"
+
+
+@pytest.mark.parametrize("status", [400, 404, 429])
+def test_http_status_rejections_fall_back(status):
+    """4xx rejections (context size, unknown model, quota) must still fall back."""
+    primary, fallback = MagicMock(), MagicMock()
+    response = httpx.Response(status, request=httpx.Request("POST", "http://x"))
+    primary.generate.side_effect = httpx.HTTPStatusError(
+        "rejected", request=response.request, response=response
+    )
+    fallback.generate.return_value = "from fallback"
+
+    assert FallbackLLMClient(primary, fallback).generate("u") == "from fallback"
+
+
 # --- GeminiFallbackClient -----------------------------------------------------
 
 
