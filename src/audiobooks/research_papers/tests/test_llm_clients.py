@@ -212,15 +212,39 @@ def test_gemini_retries_timeouts_and_empty_replies(monkeypatch):
     assert len(slept) == 2
 
 
-def test_gemini_client_errors_are_not_retried(monkeypatch):
+@pytest.mark.parametrize("code", [400, 401, 403])
+def test_gemini_client_errors_are_not_retried(monkeypatch, code):
     slept = []
     monkeypatch.setattr(llm_clients.time, "sleep", slept.append)
-    client, sdk = _gemini([_client_error(429)])
+    client, sdk = _gemini([_client_error(code)])
 
     with pytest.raises(genai_errors.ClientError):
         client.generate("u")
     assert sdk.models.generate_content.call_count == 1
     assert slept == []
+
+
+def test_gemini_429_is_retried_with_long_backoff(monkeypatch):
+    slept = []
+    monkeypatch.setattr(llm_clients.time, "sleep", slept.append)
+    monkeypatch.setattr(llm_clients, "jittered", lambda d: d)
+    client, sdk = _gemini([_client_error(429), _client_error(429), "ok"])
+
+    assert client.generate("u") == "ok"
+    assert sdk.models.generate_content.call_count == 3
+    assert len(slept) == 2
+    assert slept == [llm_clients.MAX_DELAY] * 2
+
+
+def test_gemini_429_every_attempt_raises_after_max_attempts(monkeypatch):
+    slept = []
+    monkeypatch.setattr(llm_clients.time, "sleep", slept.append)
+    client, sdk = _gemini([_client_error(429)] * MAX_ATTEMPTS)
+
+    with pytest.raises(genai_errors.ClientError):
+        client.generate("u")
+    assert sdk.models.generate_content.call_count == MAX_ATTEMPTS
+    assert len(slept) == MAX_ATTEMPTS - 1
 
 
 def test_gemini_gives_up_after_max_attempts(monkeypatch):

@@ -60,14 +60,15 @@ class GeminiFallbackClient:
         system_prompt: str | None = None,
         response_format: dict | None = None,
     ) -> str:
-        """Return Gemini's text reply, retrying transient server/network errors.
+        """Return Gemini's text reply, retrying transient errors and 429 rate limits.
 
         ``response_format`` is an OpenAI-style structure that Gemini does not
         understand; it is ignored here, so callers must still validate the
         output (they already do).
 
         Raises:
-            genai_errors.ClientError: a 4xx (bad key, quota, bad request); never retried.
+            genai_errors.ClientError: a 4xx other than 429 (bad key, bad request), or
+                a 429 still failing on the last attempt.
             genai_errors.ServerError, httpx.TransportError, EmptyResponseError:
                 the last transient failure once attempts are exhausted.
         """
@@ -105,6 +106,17 @@ class GeminiFallbackClient:
                 logger.warning(
                     f"Transient error from Gemini {self.model}: {e}. "
                     f"Retrying in {delay:.1f}s (attempt {attempt + 1}/{MAX_ATTEMPTS})..."
+                )
+                time.sleep(delay)
+            except genai_errors.ClientError as e:
+                # 429 is a per-minute quota window, so retry with a long back-off;
+                # any other 4xx (bad key, bad request) will never succeed.
+                if getattr(e, "code", None) != 429 or attempt == MAX_ATTEMPTS - 1:
+                    raise
+                delay = jittered(MAX_DELAY)
+                logger.warning(
+                    f"Gemini {self.model} rate-limited (429). "
+                    f"Retrying in {delay:.0f}s (attempt {attempt + 1}/{MAX_ATTEMPTS})..."
                 )
                 time.sleep(delay)
         raise RuntimeError(f"Gemini model {self.model} failed after retries.")
