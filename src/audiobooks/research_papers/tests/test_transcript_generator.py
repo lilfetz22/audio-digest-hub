@@ -1,18 +1,15 @@
-"""Tests for transcript_generator.py — GeminiTranscriptGenerator."""
+"""Tests for transcript_generator.py — OpenRouterTranscriptGenerator."""
 
 import pytest
 import time
 from unittest.mock import patch, MagicMock
-from research_papers.transcript_generator import GeminiTranscriptGenerator
+from research_papers.transcript_generator import OpenRouterTranscriptGenerator
 from research_papers.models import PaperContent
 
 
 @pytest.fixture
 def generator():
-    return GeminiTranscriptGenerator(
-        api_key="test-key",
-        model_name="gemini-3.1-flash-lite-preview",
-    )
+    return OpenRouterTranscriptGenerator(llm_client=MagicMock())
 
 
 @pytest.fixture
@@ -60,49 +57,35 @@ class TestPromptConstruction:
 class TestPerPaperGeneration:
     """Tests for per-paper deep dive generation."""
 
-    @patch("research_papers.gemini_client.genai")
     def test_each_paper_gets_own_llm_call(
-        self, mock_genai, generator, deep_dive_papers
+        self, generator, deep_dive_papers
     ):
         """Each deep-dive paper should trigger its own sequential LLM call."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-
-        mock_response = MagicMock()
-        mock_response.text = "Deep dive transcript for this paper."
-        mock_client.models.generate_content.return_value = mock_response
+        generator._llm_client.generate.return_value = "Deep dive transcript for this paper."
 
         result = generator.generate(deep_dive_papers, "2026-03-14")
 
         # Exactly one call per deep-dive paper (no Interrogator episode any more)
-        assert mock_client.models.generate_content.call_count == len(deep_dive_papers)
+        assert generator._llm_client.generate.call_count == len(deep_dive_papers)
         assert "INTERROGATOR" not in result
 
-    @patch("research_papers.gemini_client.genai")
     def test_empty_deep_dive_returns_empty_string(
-        self, mock_genai, generator
+        self, generator
     ):
         """With no deep-dive papers, should return an empty string without LLM calls."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-
         result = generator.generate([], "2026-03-14")
 
-        mock_client.models.generate_content.assert_not_called()
+        generator._llm_client.generate.assert_not_called()
         assert result == ""
 
-    @patch("research_papers.gemini_client.genai")
     def test_output_concatenates_deep_dives(
-        self, mock_genai, generator, deep_dive_papers
+        self, generator, deep_dive_papers
     ):
         """Final output should concatenate all deep-dive transcripts."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-
         # Return a different transcript for each paper
-        mock_client.models.generate_content.side_effect = [
-            MagicMock(text="Deep dive on Agent-Based Optimization."),
-            MagicMock(text="Deep dive on Foundation Model for Code."),
+        generator._llm_client.generate.side_effect = [
+            "Deep dive on Agent-Based Optimization.",
+            "Deep dive on Foundation Model for Code.",
         ]
 
         result = generator.generate(deep_dive_papers, "2026-03-14")
@@ -111,14 +94,11 @@ class TestPerPaperGeneration:
         assert "Deep dive on Agent-Based Optimization" in result
         assert "Deep dive on Foundation Model for Code" in result
 
-    @patch("research_papers.gemini_client.genai")
     def test_handles_api_error(
-        self, mock_genai, generator, deep_dive_papers
+        self, generator, deep_dive_papers
     ):
         """Should raise on API error (pipeline handles the exception)."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-        mock_client.models.generate_content.side_effect = Exception("API error")
+        generator._llm_client.generate.side_effect = Exception("API error")
 
         with pytest.raises(Exception):
             generator.generate(deep_dive_papers, "2026-03-14")
@@ -163,10 +143,10 @@ class TestSharedRateLimiter:
     """The generator delegates to an injectable, shareable limiter."""
 
     def test_uses_injected_limiter(self):
-        from research_papers.rate_limiter import GeminiRateLimiter
+        from research_papers.rate_limiter import RateLimiter
 
-        limiter = MagicMock(spec=GeminiRateLimiter)
-        gen = GeminiTranscriptGenerator(api_key="k", rate_limiter=limiter)
+        limiter = MagicMock(spec=RateLimiter)
+        gen = OpenRouterTranscriptGenerator(llm_client=MagicMock(), rate_limiter=limiter)
 
         gen._wait_for_rate_limit(123)
         gen._record_usage(456)
@@ -178,17 +158,11 @@ class TestSharedRateLimiter:
 class TestOutputFormatting:
     """Tests for output formatting."""
 
-    @patch("research_papers.gemini_client.genai")
     def test_output_is_clean_text(
-        self, mock_genai, generator, deep_dive_papers
+        self, generator, deep_dive_papers
     ):
         """Output should be clean transcript text without JSON or code blocks."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-
-        mock_response = MagicMock()
-        mock_response.text = "A clean transcript about this paper."
-        mock_client.models.generate_content.return_value = mock_response
+        generator._llm_client.generate.return_value = "A clean transcript about this paper."
 
         result = generator.generate(deep_dive_papers, "2026-03-14")
 
