@@ -1,4 +1,4 @@
-"""Tests for triage_generator.py — GeminiTriageGenerator. No real API calls."""
+"""Tests for triage_generator.py — OpenRouterTriageGenerator. No real API calls."""
 
 import json
 from unittest.mock import MagicMock
@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from research_papers.models import FOCUS_TAGS, PaperContent, PaperReference
-from research_papers.rate_limiter import GeminiRateLimiter
-from research_papers.triage_generator import HOOK_BATCH_SIZE, GeminiTriageGenerator
+from research_papers.rate_limiter import RateLimiter
+from research_papers.triage_generator import HOOK_BATCH_SIZE, OpenRouterTriageGenerator
 
 
 def _card(**overrides):
@@ -50,19 +50,17 @@ def _ref(i):
 
 @pytest.fixture
 def limiter():
-    return MagicMock(spec=GeminiRateLimiter)
+    return MagicMock(spec=RateLimiter)
 
 
 @pytest.fixture
 def gen(limiter):
-    g = GeminiTriageGenerator(api_key="test-key", rate_limiter=limiter)
-    g._fallback_client = MagicMock()
-    return g
+    return OpenRouterTriageGenerator(llm_client=MagicMock(), rate_limiter=limiter)
 
 
 class TestGenerateCards:
     def test_valid_json(self, gen):
-        gen._fallback_client.generate.return_value = json.dumps(_card())
+        gen._llm_client.generate.return_value = json.dumps(_card())
         paper = _paper()
 
         cards = gen.generate_cards([paper])
@@ -72,7 +70,7 @@ class TestGenerateCards:
         assert cards[paper.url]["focus_tags"] == ["agentic_engineering"]
 
     def test_fenced_json(self, gen):
-        gen._fallback_client.generate.return_value = (
+        gen._llm_client.generate.return_value = (
             "```json\n" + json.dumps(_card()) + "\n```"
         )
         paper = _paper()
@@ -80,7 +78,7 @@ class TestGenerateCards:
 
     def test_malformed_json_skips_paper_only(self, gen):
         good, bad = _paper(1), _paper(2)
-        gen._fallback_client.generate.side_effect = [
+        gen._llm_client.generate.side_effect = [
             "this is not json {",
             json.dumps(_card()),
         ]
@@ -90,7 +88,7 @@ class TestGenerateCards:
         assert set(cards) == {good.url}
 
     def test_unknown_tags_dropped(self, gen):
-        gen._fallback_client.generate.return_value = json.dumps(
+        gen._llm_client.generate.return_value = json.dumps(
             _card(focus_tags=["agentic_engineering", "made_up", "cv_vlm_ocr", "supply_chain_ai"])
         )
         paper = _paper()
@@ -104,35 +102,35 @@ class TestGenerateCards:
     def test_missing_required_key_skips_paper(self, gen):
         data = _card()
         del data["so_what"]
-        gen._fallback_client.generate.return_value = json.dumps(data)
+        gen._llm_client.generate.return_value = json.dumps(data)
         assert gen.generate_cards([_paper()]) == {}
 
     def test_missing_tradeoff_key_skips_paper(self, gen):
         data = _card()
         del data["tradeoffs"]["failure_modes"]
-        gen._fallback_client.generate.return_value = json.dumps(data)
+        gen._llm_client.generate.return_value = json.dumps(data)
         assert gen.generate_cards([_paper()]) == {}
 
     def test_llm_exception_is_swallowed(self, gen):
-        gen._fallback_client.generate.side_effect = RuntimeError("boom")
+        gen._llm_client.generate.side_effect = RuntimeError("boom")
         assert gen.generate_cards([_paper()]) == {}
 
     def test_full_text_truncated(self, gen):
-        gen._fallback_client.generate.return_value = json.dumps(_card())
+        gen._llm_client.generate.return_value = json.dumps(_card())
         paper = _paper()
         paper.full_text = "y" * 200_000
 
         gen.generate_cards([paper])
 
-        prompt = gen._fallback_client.generate.call_args[0][0]
+        prompt = gen._llm_client.generate.call_args[0][0]
         assert len(prompt) < 70_000
 
     def test_empty_input_makes_no_calls(self, gen):
         assert gen.generate_cards([]) == {}
-        gen._fallback_client.generate.assert_not_called()
+        gen._llm_client.generate.assert_not_called()
 
     def test_shared_limiter_invoked_per_call(self, gen, limiter):
-        gen._fallback_client.generate.return_value = json.dumps(_card())
+        gen._llm_client.generate.return_value = json.dumps(_card())
 
         gen.generate_cards([_paper(1), _paper(2)])
 
@@ -140,7 +138,7 @@ class TestGenerateCards:
         assert limiter.record.call_count == 2
 
     def test_failed_call_still_records_usage(self, gen, limiter):
-        gen._fallback_client.generate.side_effect = RuntimeError("boom")
+        gen._llm_client.generate.side_effect = RuntimeError("boom")
 
         assert gen.generate_cards([_paper()]) == {}
 
@@ -154,7 +152,7 @@ class TestGenerateCards:
 class TestGenerateHooks:
     def test_valid_json_maps_by_url(self, gen):
         refs = [_ref(0), _ref(1)]
-        gen._fallback_client.generate.return_value = json.dumps(
+        gen._llm_client.generate.return_value = json.dumps(
             [
                 {"i": 0, "hook": "First.", "focus_tags": ["cv_vlm_ocr"]},
                 {"i": 1, "hook": "Second.", "focus_tags": []},
@@ -168,14 +166,14 @@ class TestGenerateHooks:
 
     def test_fenced_json(self, gen):
         refs = [_ref(0)]
-        gen._fallback_client.generate.return_value = (
+        gen._llm_client.generate.return_value = (
             "```\n" + json.dumps([{"i": 0, "hook": "H.", "focus_tags": []}]) + "\n```"
         )
         assert refs[0].url in gen.generate_hooks(refs)
 
     def test_unknown_tags_and_bad_entries_dropped(self, gen):
         refs = [_ref(0), _ref(1)]
-        gen._fallback_client.generate.return_value = json.dumps(
+        gen._llm_client.generate.return_value = json.dumps(
             [
                 {"i": 0, "hook": "OK.", "focus_tags": ["nope", "supply_chain_ai"]},
                 {"i": 99, "hook": "Out of range.", "focus_tags": []},
@@ -189,7 +187,7 @@ class TestGenerateHooks:
         assert hooks == {refs[0].url: {"hook": "OK.", "focus_tags": ["supply_chain_ai"]}}
 
     def test_malformed_json_is_non_fatal(self, gen):
-        gen._fallback_client.generate.return_value = "not json"
+        gen._llm_client.generate.return_value = "not json"
         assert gen.generate_hooks([_ref(0)]) == {}
 
     def test_batches_over_40(self, gen, limiter):
@@ -201,17 +199,17 @@ class TestGenerateHooks:
                 [{"i": i, "hook": f"h{i}", "focus_tags": []} for i in range(n)]
             )
 
-        gen._fallback_client.generate.side_effect = respond
+        gen._llm_client.generate.side_effect = respond
 
         hooks = gen.generate_hooks(refs)
 
-        assert gen._fallback_client.generate.call_count == 3
+        assert gen._llm_client.generate.call_count == 3
         assert len(hooks) == len(refs)
         assert limiter.wait.call_count == 3
 
     def test_failed_batch_does_not_lose_other_batches(self, gen):
         refs = [_ref(i) for i in range(HOOK_BATCH_SIZE + 2)]
-        gen._fallback_client.generate.side_effect = [
+        gen._llm_client.generate.side_effect = [
             RuntimeError("batch 1 down"),
             json.dumps([{"i": 0, "hook": "h", "focus_tags": []}]),
         ]
@@ -222,9 +220,22 @@ class TestGenerateHooks:
 
     def test_empty_input_makes_no_calls(self, gen):
         assert gen.generate_hooks([]) == {}
-        gen._fallback_client.generate.assert_not_called()
+        gen._llm_client.generate.assert_not_called()
+
+    def test_hook_progress_is_logged(self, gen, caplog):
+        gen._llm_client.generate.return_value = json.dumps(
+            [{"i": 0, "hook": "hooked", "focus_tags": []}]
+        )
+
+        ref = _ref(0)
+        with caplog.at_level("INFO"):
+            hooks = gen.generate_hooks([ref])
+
+        assert hooks == {ref.url: {"hook": "hooked", "focus_tags": []}}
+        assert "Triage hooks 1-1 of 1: requesting" in caplog.text
+        assert "Triage hooks 1-1 of 1: done (1 parsed)" in caplog.text
 
 
 def test_creates_own_limiter_when_none_given():
-    g = GeminiTriageGenerator(api_key="k")
-    assert isinstance(g._rate_limiter, GeminiRateLimiter)
+    g = OpenRouterTriageGenerator(llm_client=MagicMock())
+    assert isinstance(g._rate_limiter, RateLimiter)
