@@ -96,7 +96,7 @@ def mock_llm_client():
     client = MagicMock()
     analyze_response = MagicMock()
     analyze_response.text = _make_analysis_response_text()
-    client.models.generate_content.return_value = analyze_response
+    client.generate.return_value = analyze_response.text
     return client
 
 
@@ -348,7 +348,7 @@ class TestWikiIngestionEngine:
         paper_url = "https://arxiv.org/abs/2501.99999"
 
         # Simulate a transcript that already has the URL marker embedded by
-        # GeminiTranscriptGenerator.generate().
+        # OpenRouterTranscriptGenerator.generate().
         transcript = tmp_path / "research_digest_2026-05-01.txt"
         transcript.write_text(
             f"<!-- WIKI_SOURCE_URL: {paper_url} -->\n"
@@ -418,7 +418,7 @@ class TestArchiveRawSummary:
         engine = WikiIngestionEngine(wiki_dir=str(tmp_wiki), llm_client=mock_llm_client)
         engine.archive_raw_summary(str(sample_transcript), "2026-04-10")
 
-        mock_llm_client.models.generate_content.assert_not_called()
+        mock_llm_client.generate.assert_not_called()
 
     def test_calls_auto_commit_when_enabled(self, tmp_wiki, sample_transcript):
         mock_git_manager = MagicMock()
@@ -470,7 +470,7 @@ class TestCombinedSectionAnalysis:
         analyzed = engine._analyze_sections(sections)
 
         assert len(analyzed) == 3
-        assert mock_llm_client.models.generate_content.call_count == 3
+        assert mock_llm_client.generate.call_count == 3
 
     def test_combined_analysis_extracts_classification_and_concepts(
         self, tmp_wiki, mock_llm_client
@@ -483,7 +483,7 @@ class TestCombinedSectionAnalysis:
         assert section.title == "MoE and SSMs"
         assert "https://arxiv.org/abs/2024.99999" in section.paper_urls
         assert {c.name for c in concepts} == {"Mixture of Experts", "State Space Models"}
-        assert mock_llm_client.models.generate_content.call_count == 1
+        assert mock_llm_client.generate.call_count == 1
 
     def test_source_url_injected_into_combined_analysis(self, tmp_wiki, mock_llm_client):
         """Python-parsed WIKI_SOURCE_URL markers still get merged into paper_urls."""
@@ -520,14 +520,14 @@ class TestCombinedSectionAnalysis:
                 }
             ]
         })
-        client.models.generate_content.side_effect = [classify_response, extract_response]
+        client.generate.side_effect = [classify_response.text, extract_response.text]
 
         engine = WikiIngestionEngine(
             wiki_dir=str(tmp_wiki), llm_client=client, combined_analysis=False
         )
         result = engine.ingest_transcript(str(sample_transcript), "2026-04-10")
 
-        assert client.models.generate_content.call_count == 2
+        assert client.generate.call_count == 2
         assert "Mixture of Experts" in result["concepts_created"]
 
     def test_analyze_sections_sequential_when_max_workers_is_one(self, tmp_wiki):
@@ -565,7 +565,7 @@ class TestCombinedSectionAnalysis:
         client = MagicMock()
         response = MagicMock()
         response.text = json.dumps(payload)
-        client.models.generate_content.return_value = response
+        client.generate.return_value = response.text
 
         engine = WikiIngestionEngine(wiki_dir=str(tmp_wiki), llm_client=client)
         section, concepts = engine._analyze_section("Some transcript section text.")
@@ -580,7 +580,7 @@ class TestCombinedSectionAnalysis:
         client = MagicMock()
         response = MagicMock()
         response.text = json.dumps(payload)
-        client.models.generate_content.return_value = response
+        client.generate.return_value = response.text
 
         engine = WikiIngestionEngine(wiki_dir=str(tmp_wiki), llm_client=client)
         section, concepts = engine._analyze_section("Some transcript section text.")
