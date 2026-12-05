@@ -7,10 +7,8 @@ import os
 from typing import List
 
 import requests
-from google import genai
-from google.genai import types
 
-from .interfaces import FeedbackStore
+from .interfaces import FeedbackStore, LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +21,10 @@ class PreferenceProfileManager(FeedbackStore):
     def __init__(
         self,
         profile_path: str = "preference_profile.json",
-        api_key: str = "",
-        model_name: str = "gemini-3-flash-preview",
+        llm_client: LLMClient | None = None,
     ):
         self.profile_path = profile_path
-        self.api_key = api_key
-        self.model_name = model_name
+        self.llm_client = llm_client
 
     def load_profile(self) -> str:
         """Load and format the preference profile for prompt injection.
@@ -114,8 +110,8 @@ class PreferenceProfileManager(FeedbackStore):
         )
 
     def _extract_interests(self, papers: List[dict]) -> List[str]:
-        """Use Gemini Flash to extract interest patterns from clicked papers."""
-        if not self.api_key or self.api_key == "your-gemini-api-key":
+        """Use the LLM to extract interest patterns from clicked papers."""
+        if self.llm_client is None:
             return []
 
         titles_abstracts = "\n".join(
@@ -123,21 +119,16 @@ class PreferenceProfileManager(FeedbackStore):
         )
 
         try:
-            client = genai.Client(api_key=self.api_key)
-            response = client.models.generate_content(
-                model=self.model_name,
-                contents=(
+            response = self.llm_client.generate(
+                (
                     f"Extract 1-3 broad interest areas from these research papers "
                     f"the user clicked on:\n{titles_abstracts}\n\n"
                     f"Return a JSON array of short interest strings."
                 ),
-                config=types.GenerateContentConfig(
-                    temperature=0.1,
-                    response_mime_type="application/json",
-                ),
+                system_prompt=None,
             )
 
-            text = response.text.strip()
+            text = response.strip()
             if text.startswith("```"):
                 text = text.split("\n", 1)[1]
                 if text.endswith("```"):
