@@ -1,7 +1,7 @@
 """Abstract base classes for the research papers pipeline."""
 
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Protocol
 
 from .models import PaperReference, PaperContent, ScoredPaper
 
@@ -129,3 +129,14 @@ class FeedbackStore(ABC):
             clicked_papers: List of dicts with 'title' and 'abstract' keys.
         """
         ...
+
+
+class LLMClient(Protocol):
+    """Anything with ``generate``: OpenRouterClient, FallbackLLMClient, test doubles."""
+
+    def generate(
+        self,
+        user_prompt: str,
+        system_prompt: str | None = None,
+        response_format: dict | None = None,
+    ) -> str: ...
