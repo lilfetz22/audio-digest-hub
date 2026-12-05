@@ -137,7 +137,7 @@ Two things worth knowing before editing:
 
 **Every LLM call goes through one shared client, OpenRouter first.** `llm_clients.build_llm_client` returns a `FallbackLLMClient`: `openrouter_client.OpenRouterClient` is tried first (model `OPENROUTER_MODEL`, normally `openrouter/free`, which OpenRouter resolves per request to a random free model; it retries 429/5xx, network errors, timeouts and empty replies itself). If that still fails, or rejects the request (e.g. context too long for the randomly chosen model), the same call is retried once on Gemini (`GeminiFallbackClient`, `gemini-flash-latest` by default, using `[Gemini] API_KEY`; optional, and without a key the pipeline is OpenRouter-only). Add new LLM calls through this shared client (`interfaces.LLMClient`); do not call a provider directly.
 
-`rate_limiter.RateLimiter` enforces OpenRouter's 20 RPM free-model limit. `run_research_pipeline.py` builds **one** client and **one** limiter and injects both into `OpenRouterTranscriptGenerator`, `OpenRouterTriageGenerator` and `PreferenceProfileManager`, so all callers stay under the limit *together*. Give any new LLM caller in this subsystem that same instance rather than a fresh limiter.
+`rate_limiter.RateLimiter` enforces OpenRouter's 20 RPM free-model limit. `run_research_pipeline.py` builds **one** client and **one** limiter and injects the client into `OpenRouterTranscriptGenerator`, `OpenRouterTriageGenerator` and `PreferenceProfileManager`, and the limiter into the two generators only (preference extraction is one call per run and is not rate-limited), so the generators stay under the limit *together*. Give any new high-volume LLM caller in this subsystem that same limiter instance rather than a fresh one.
 
 ### Research Triage
 
