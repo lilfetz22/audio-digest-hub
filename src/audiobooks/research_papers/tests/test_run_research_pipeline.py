@@ -82,6 +82,55 @@ def test_load_config_without_gemini_section_runs_openrouter_only(tmp_path):
     assert config["gemini_fallback_model"] == "gemini-flash-latest"
 
 
+@pytest.mark.parametrize("bad", ["your-gemini-api-key", "   ", ""])
+def test_load_config_ignores_placeholder_or_blank_gemini_key(tmp_path, bad, caplog):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write(f"\n[Gemini]\nAPI_KEY = {bad}\n")
+
+    config = rrp.load_config(str(config_path))
+
+    assert config["gemini_api_key"] is None
+
+
+def test_load_config_logs_ignored_placeholder_gemini_key(tmp_path, caplog):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write("\n[Gemini]\nAPI_KEY = your-gemini-api-key\n")
+
+    with caplog.at_level("INFO"):
+        rrp.load_config(str(config_path))
+
+    assert "Ignoring placeholder" in caplog.text
+
+
+def test_load_config_strips_whitespace_around_gemini_key(tmp_path):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write("\n[Gemini]\nAPI_KEY =   real-key  \n")
+
+    assert rrp.load_config(str(config_path))["gemini_api_key"] == "real-key"
+
+
+@pytest.mark.parametrize("field", ["OPENROUTER_API_KEY", "OPENROUTER_MODEL"])
+@pytest.mark.parametrize("bad", ["", "   ", "your-openrouter-key"])
+def test_load_config_exits_cleanly_on_blank_openrouter_value(tmp_path, field, bad):
+    """A blank/placeholder OpenRouter value stops at config load, not after Gmail auth."""
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    config = configparser.ConfigParser()
+    config.read(config_path)
+    config["OpenRouter"][field] = bad
+    with config_path.open("w", encoding="utf-8") as fh:
+        config.write(fh)
+
+    with pytest.raises(SystemExit):
+        rrp.load_config(str(config_path))
+
+
 def test_load_config_defaults_top_n_deep_dive_to_10(tmp_path):
     """A config.ini without TOP_N_DEEP_DIVE narrates 10 papers, matching the pipeline default."""
     config_path = tmp_path / "config.ini"

@@ -65,6 +65,26 @@ def setup_logging():
     logger.info("Research paper pipeline starting...")
 
 
+# Sample values from the README that must never be treated as real keys.
+_PLACEHOLDER_SECRETS = {"your-gemini-api-key", "your-openrouter-key"}
+
+
+def _secret(config, section, key, required=False):
+    """Read a config value, treating blank/placeholder values as unset.
+
+    Required values raise KeyError (handled by ``load_config``) so a bad key
+    stops the run up front with a clear message; optional ones return None.
+    """
+    value = (config.get(section, key, fallback="") or "").strip()
+    if value == "" or value.lower() in _PLACEHOLDER_SECRETS:
+        if required:
+            raise KeyError(f"{section}.{key} is missing, blank or a placeholder")
+        if value:
+            logger.info(f"Ignoring placeholder value for [{section}] {key}.")
+        return None
+    return value
+
+
 def load_config(config_path=None):
     """Load configuration from INI file."""
     if config_path is None:
@@ -116,13 +136,16 @@ def load_config(config_path=None):
                 "Wiki", "PUSH_PARENT", fallback=False
             ),
             # Every LLM call goes through OpenRouter, so this section is required.
-            "openrouter_api_key": config["OpenRouter"]["OPENROUTER_API_KEY"],
-            "openrouter_model": config["OpenRouter"]["OPENROUTER_MODEL"],
-            # Gemini is optional: it is only the fallback when OpenRouter fails.
-            "gemini_api_key": config.get("Gemini", "API_KEY", fallback=None) or None,
-            "gemini_fallback_model": config.get(
-                "Gemini", "FALLBACK_MODEL", fallback=GEMINI_FALLBACK_MODEL
+            "openrouter_api_key": _secret(
+                config, "OpenRouter", "OPENROUTER_API_KEY", required=True
             ),
+            "openrouter_model": _secret(
+                config, "OpenRouter", "OPENROUTER_MODEL", required=True
+            ),
+            # Gemini is optional: it is only the fallback when OpenRouter fails.
+            "gemini_api_key": _secret(config, "Gemini", "API_KEY"),
+            "gemini_fallback_model": _secret(config, "Gemini", "FALLBACK_MODEL")
+            or GEMINI_FALLBACK_MODEL,
         }
     except KeyError as e:
         logger.error(f"Missing config key: {e}")
