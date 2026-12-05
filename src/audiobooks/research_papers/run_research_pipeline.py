@@ -23,9 +23,10 @@ from research_papers.email_parser import ArxivHFEmailParser
 from research_papers.paper_downloader import PaperContentDownloader
 from research_papers.paper_scorer import EmbeddingPaperScorer
 from research_papers.paths import RAW_CONTENT_DIR
-from research_papers.rate_limiter import GeminiRateLimiter
-from research_papers.transcript_generator import GeminiTranscriptGenerator
-from research_papers.triage_generator import GeminiTriageGenerator
+from research_papers.llm_clients import GEMINI_FALLBACK_MODEL, build_llm_client
+from research_papers.rate_limiter import RateLimiter
+from research_papers.transcript_generator import OpenRouterTranscriptGenerator
+from research_papers.triage_generator import OpenRouterTriageGenerator
 from research_papers.feedback import PreferenceProfileManager, FeedbackClient
 from research_papers.pipeline import ResearchPaperPipeline
 
@@ -88,9 +89,6 @@ def load_config(config_path=None):
             "token_file": _resolve_config_relative_path(
                 config_dir, config["Gmail"]["TOKEN_FILE"]
             ),
-            "gemini_api_key": config["Gemini"]["API_KEY"],
-            "generation_model": config["Gemini"]["GENERATION_MODEL"],
-            "backup_api_key": config.get("Gemini", "BACKUP_API_KEY", fallback=None),
             "scoring_model_name": config.get(
                 "Scoring", "MODEL_NAME", fallback="all-MiniLM-L6-v2"
             ),
@@ -117,19 +115,13 @@ def load_config(config_path=None):
             "wiki_push_parent": config.getboolean(
                 "Wiki", "PUSH_PARENT", fallback=False
             ),
-            "wiki_model": config.get(
-                "Wiki", "WIKI_MODEL", fallback=config.get("Gemini", "GENERATION_MODEL")
-            ),
-            "wiki_backup_api_key": config.get(
-                "Wiki",
-                "BACKUP_API_KEY",
-                fallback=config.get("Gemini", "BACKUP_API_KEY", fallback=None),
-            ),
-            "openrouter_api_key": config.get(
-                "OpenRouter", "OPENROUTER_API_KEY", fallback=None
-            ),
-            "openrouter_model": config.get(
-                "OpenRouter", "OPENROUTER_MODEL", fallback=None
+            # Every LLM call goes through OpenRouter, so this section is required.
+            "openrouter_api_key": config["OpenRouter"]["OPENROUTER_API_KEY"],
+            "openrouter_model": config["OpenRouter"]["OPENROUTER_MODEL"],
+            # Gemini is optional: it is only the fallback when OpenRouter fails.
+            "gemini_api_key": config.get("Gemini", "API_KEY", fallback=None) or None,
+            "gemini_fallback_model": config.get(
+                "Gemini", "FALLBACK_MODEL", fallback=GEMINI_FALLBACK_MODEL
             ),
         }
     except KeyError as e:
@@ -245,26 +237,25 @@ def main():
     )
     # One limiter shared by both generators so transcript + triage calls
     # together stay under the Gemini free-tier request/token limits.
-    rate_limiter = GeminiRateLimiter()
-    transcript_generator = GeminiTranscriptGenerator(
-        api_key=config["gemini_api_key"],
-        model_name=config["generation_model"],
-        backup_api_key=config.get("backup_api_key"),
-        openrouter_api_key=config.get("openrouter_api_key"),
-        openrouter_model=config.get("openrouter_model"),
+    # One client (one connection pool) and one limiter shared by every LLM caller.
+    llm_client = build_llm_client(
+        openrouter_api_key=config["openrouter_api_key"],
+        openrouter_model=config["openrouter_model"],
+        gemini_api_key=config.get("gemini_api_key"),
+        gemini_model=config["gemini_fallback_model"],
+    )
+    rate_limiter = RateLimiter()
+    transcript_generator = OpenRouterTranscriptGenerator(
+        llm_client=llm_client,
         rate_limiter=rate_limiter,
     )
-    triage_generator = GeminiTriageGenerator(
-        api_key=config["gemini_api_key"],
-        model_name=config["generation_model"],
-        backup_api_key=config.get("backup_api_key"),
-        openrouter_api_key=config.get("openrouter_api_key"),
-        openrouter_model=config.get("openrouter_model"),
+    triage_generator = OpenRouterTriageGenerator(
+        llm_client=llm_client,
         rate_limiter=rate_limiter,
     )
     feedback_manager = PreferenceProfileManager(
         profile_path=profile_path,
-        api_key=config["gemini_api_key"],
+        llm_client=llm_client,
     )
     feedback_client = FeedbackClient(
         api_url=config["api_url"],
