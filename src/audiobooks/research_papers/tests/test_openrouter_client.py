@@ -6,8 +6,8 @@ from email.utils import format_datetime
 import httpx
 import pytest
 
-import openrouter_client
-from openrouter_client import (
+from research_papers import openrouter_client
+from research_papers.openrouter_client import (
     MAX_ATTEMPTS,
     EmptyResponseError,
     OpenRouterClient,
