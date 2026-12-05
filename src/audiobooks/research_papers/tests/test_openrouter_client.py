@@ -132,6 +132,16 @@ def test_read_timeout_is_retried(monkeypatch, slept):
     assert len(slept) == 1
 
 
+@pytest.mark.parametrize(
+    "error",
+    [httpx.WriteError("w"), httpx.ProxyError("p"), httpx.LocalProtocolError("l")],
+)
+def test_other_transport_errors_are_retried(monkeypatch, slept, error):
+    client = _client_with(monkeypatch, [error, _FakeResponse(200, text="fine")])
+    assert client.generate("hi") == "fine"
+    assert len(slept) == 1
+
+
 def test_empty_choices_then_success_is_retried(monkeypatch, slept):
     client = _client_with(monkeypatch, [_empty(), _FakeResponse(200, text="fine")])
     assert client.generate("hi") == "fine"

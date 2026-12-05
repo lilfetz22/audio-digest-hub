@@ -20,6 +20,7 @@ from .openrouter_client import (
     BASE_DELAY,
     MAX_ATTEMPTS,
     MAX_DELAY,
+    TRANSIENT_ERRORS,
     EmptyResponseError,
     OpenRouterClient,
     jittered,
@@ -90,16 +91,7 @@ class GeminiFallbackClient:
                     )
                 logger.info(f"Gemini fallback model succeeded: {self.model}")
                 return response.text
-            except (
-                genai_errors.ServerError,
-                httpx.ReadError,
-                httpx.ConnectError,
-                httpx.RemoteProtocolError,
-                httpx.TimeoutException,
-                ConnectionError,
-                OSError,
-                EmptyResponseError,
-            ) as e:
+            except (genai_errors.ServerError, *TRANSIENT_ERRORS) as e:
                 if attempt == MAX_ATTEMPTS - 1:
                     raise
                 delay = jittered(min(BASE_DELAY * (2**attempt), MAX_DELAY))

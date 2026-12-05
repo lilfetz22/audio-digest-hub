@@ -39,6 +39,11 @@ class EmptyResponseError(RuntimeError):
     """The provider answered 200 but with no usable text."""
 
 
+# Network-level failures worth retrying. httpx.TransportError already covers
+# timeouts, connect/read/write errors, proxy and protocol errors.
+TRANSIENT_ERRORS = (httpx.TransportError, OSError, EmptyResponseError)
+
+
 def jittered(delay: float) -> float:
     """Apply full jitter so concurrent workers do not retry in lockstep."""
     return random.uniform(delay / 2, delay)
@@ -122,15 +127,7 @@ def post_with_retries(
             except ValueError as e:
                 raise EmptyResponseError(f"{label} returned a non-JSON body") from e
             return extract_text(data)
-        except (
-            httpx.ReadError,
-            httpx.ConnectError,
-            httpx.RemoteProtocolError,
-            httpx.TimeoutException,
-            ConnectionError,
-            OSError,
-            EmptyResponseError,
-        ) as e:
+        except TRANSIENT_ERRORS as e:
             if is_last:
                 raise
             delay = jittered(min(BASE_DELAY * (2**attempt), MAX_DELAY))

@@ -203,6 +203,15 @@ def test_gemini_retries_server_errors_then_succeeds(monkeypatch):
     assert len(slept) == 2
 
 
+def test_gemini_retries_other_transport_errors(monkeypatch):
+    slept = []
+    monkeypatch.setattr(llm_clients.time, "sleep", slept.append)
+    client, _ = _gemini([httpx.WriteError("w"), httpx.ProxyError("p"), "ok"])
+
+    assert client.generate("u") == "ok"
+    assert len(slept) == 2
+
+
 def test_gemini_retries_timeouts_and_empty_replies(monkeypatch):
     slept = []
     monkeypatch.setattr(llm_clients.time, "sleep", slept.append)
