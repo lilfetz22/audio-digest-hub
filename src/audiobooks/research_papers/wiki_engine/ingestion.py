@@ -29,13 +29,6 @@ from .utils import (
     build_response_format,
 )
 
-try:
-    from ..gemini_client import GeminiClientWithFallback
-except ImportError:
-    # When wiki_engine is imported as a top-level package (e.g. in tests that
-    # add research_papers/ directly to sys.path) the relative import fails.
-    from research_papers.gemini_client import GeminiClientWithFallback
-
 logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
@@ -150,12 +143,7 @@ class WikiIngestionEngine:
     def __init__(
         self,
         wiki_dir: str,
-        api_key: str | None = None,
         llm_client=None,
-        model_name: str = "gemini-3.1-flash-lite-preview",
-        backup_api_key: str | None = None,
-        openrouter_api_key: str | None = None,
-        openrouter_model: str | None = None,
         classifier: Optional[TranscriptClassifier] = None,
         index_builder: Optional[IndexBuilder] = None,
         git_manager: Optional[WikiGitManager] = None,
@@ -174,25 +162,7 @@ class WikiIngestionEngine:
         self.sources_dir = self.wiki_dir / "sources"
         self.concepts_dir = self.wiki_dir / "concepts"
         self.raw_summary_dir = self.wiki_dir / "raw_summary"
-        self.model_name = model_name
-        # The wiki portion uses OpenRouter exclusively when configured; fall
-        # back to a Gemini fallback client, then a bare llm_client for tests.
-        if openrouter_api_key and openrouter_model:
-            self.llm_client = GeminiClientWithFallback(
-                api_key=api_key or "",
-                model_name=model_name,
-                openrouter_api_key=openrouter_api_key,
-                openrouter_model=openrouter_model,
-                openrouter_only=True,
-            )
-        elif api_key:
-            self.llm_client = GeminiClientWithFallback(
-                api_key=api_key,
-                model_name=model_name,
-                backup_api_key=backup_api_key,
-            )
-        else:
-            self.llm_client = llm_client
+        self.llm_client = llm_client
         self.llm_merge_updates = llm_merge_updates
         self.combined_analysis = combined_analysis
         self.max_workers = max_workers
@@ -229,22 +199,10 @@ class WikiIngestionEngine:
         system_prompt: str | None = None,
         response_format: dict | None = None,
     ) -> str | None:
-        """Call the LLM, routing through the fallback client when available."""
+        """Call the injected LLM client (an OpenRouterClient)."""
         if self.llm_client is None:
             return None
-        # GeminiClientWithFallback exposes .generate(); legacy bare clients do not.
-        try:
-            from ..gemini_client import GeminiClientWithFallback
-        except ImportError:
-            from research_papers.gemini_client import GeminiClientWithFallback
-        if isinstance(self.llm_client, GeminiClientWithFallback):
-            return self.llm_client.generate(user_prompt, system_prompt, response_format)
-        response = self.llm_client.models.generate_content(
-            model=self.model_name,
-            contents=user_prompt,
-            config={"system_instruction": system_prompt} if system_prompt else {},
-        )
-        return response.text
+        return self.llm_client.generate(user_prompt, system_prompt, response_format)
 
     def ingest_transcript(self, transcript_path: str, date_str: str) -> dict:
         """Ingest a daily transcript into the wiki.
@@ -278,9 +236,7 @@ class WikiIngestionEngine:
         if self.combined_analysis:
             analyzed = self._analyze_sections(sections)
         else:
-            self.classifier = self.classifier or TranscriptClassifier(
-                self.llm_client, self.model_name
-            )
+            self.classifier = self.classifier or TranscriptClassifier(self.llm_client)
             classified = self.classifier.classify(sections)
             # Inject Python-extracted source URLs into each classified
             # section. This is intentionally done by Python code, not the
