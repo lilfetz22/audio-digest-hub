@@ -1,14 +1,13 @@
-"""Triage card and hook generator using Gemini (non-fatal, JSON output)."""
+"""Triage card and hook generator using OpenRouter (non-fatal, JSON output)."""
 
 import json
 import logging
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from .gemini_client import GeminiClientWithFallback
-from .interfaces import TriageGenerator
+from .interfaces import LLMClient, TriageGenerator
 from .models import FOCUS_TAGS, PaperContent, PaperReference
-from .rate_limiter import CHARS_PER_TOKEN, GeminiRateLimiter
+from .rate_limiter import CHARS_PER_TOKEN, RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +53,7 @@ def _clean_tags(raw) -> List[str]:
     return tags[:2]
 
 
-class GeminiTriageGenerator(TriageGenerator):
+class OpenRouterTriageGenerator(TriageGenerator):
     """Generates triage cards (deep-dive) and one-line hooks (other papers).
 
     Every failure is logged and swallowed: a paper that cannot be processed is
@@ -63,24 +62,13 @@ class GeminiTriageGenerator(TriageGenerator):
 
     def __init__(
         self,
-        api_key: str,
-        model_name: str = "gemini-3.1-flash-lite-preview",
-        backup_api_key: str | None = None,
-        openrouter_api_key: str | None = None,
-        openrouter_model: str | None = None,
-        rate_limiter: GeminiRateLimiter | None = None,
+        llm_client: LLMClient,
+        rate_limiter: RateLimiter | None = None,
     ):
-        self.model_name = model_name
-        self._fallback_client = GeminiClientWithFallback(
-            api_key=api_key,
-            model_name=model_name,
-            backup_api_key=backup_api_key,
-            openrouter_api_key=openrouter_api_key,
-            openrouter_model=openrouter_model,
-        )
+        self._llm_client = llm_client
         # Shared with the transcript generator so combined traffic stays under
-        # the free-tier limits.
-        self._rate_limiter = rate_limiter or GeminiRateLimiter()
+        # the free-model limits.
+        self._rate_limiter = rate_limiter or RateLimiter()
 
     # ------------------------------------------------------------------ cards
 
@@ -173,10 +161,14 @@ class GeminiTriageGenerator(TriageGenerator):
 
         for start in range(0, len(papers), HOOK_BATCH_SIZE):
             batch = papers[start : start + HOOK_BATCH_SIZE]
+            span = f"{start + 1}-{start + len(batch)} of {len(papers)}"
+            logger.info(f"Triage hooks {span}: requesting")
             try:
                 prompt = self._build_hook_prompt(batch)
                 raw = self._call(prompt, system_prompt)
-                hooks.update(self._parse_hooks(raw, batch))
+                parsed = self._parse_hooks(raw, batch)
+                hooks.update(parsed)
+                logger.info(f"Triage hooks {span}: done ({len(parsed)} parsed)")
             except Exception as e:
                 logger.warning(f"Triage hook batch starting at {start} failed: {e}")
         logger.info(f"Generated hooks for {len(hooks)}/{len(papers)} papers")
@@ -230,7 +222,7 @@ class GeminiTriageGenerator(TriageGenerator):
         self._rate_limiter.wait(estimated_input)
         result = ""
         try:
-            result = self._fallback_client.generate(prompt, system_prompt) or ""
+            result = self._llm_client.generate(prompt, system_prompt) or ""
             return result
         finally:
             # Record usage even when the call fails: the fallback chain may have
