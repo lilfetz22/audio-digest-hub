@@ -1,4 +1,4 @@
-"""Shared sliding-window rate limiter for Gemini free-tier limits."""
+"""Shared sliding-window rate limiter for OpenRouter free-model limits."""
 
 import logging
 import threading
@@ -7,19 +7,20 @@ from typing import List
 
 logger = logging.getLogger(__name__)
 
-# Free-tier rate limits for gemini-3.1-flash-lite-preview
-MAX_REQUESTS_PER_MINUTE = 15
+# OpenRouter allows 20 requests/minute on free models. It documents no
+# per-minute token limit, so the token budget below is only a coarse guard.
+MAX_REQUESTS_PER_MINUTE = 20
 MAX_TOKENS_PER_MINUTE = 1_000_000
 # Rough chars-to-tokens ratio (1 token ≈ 4 chars is a conservative estimate)
 CHARS_PER_TOKEN = 4
 
 
-class GeminiRateLimiter:
+class RateLimiter:
     """Sliding 60-second window limiter over requests and estimated tokens.
 
-    A single instance is shared by every component that calls Gemini (the
+    A single instance is shared by every component that calls the LLM (the
     transcript and triage generators) so their combined traffic stays under
-    the free-tier limits.
+    the free-model limits.
 
     Thread-safe, but built for sequential callers: ``wait`` holds the lock
     while it sleeps, so a concurrent ``record`` blocks until the wait ends and
