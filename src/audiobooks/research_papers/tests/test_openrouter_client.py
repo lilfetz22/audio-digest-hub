@@ -146,6 +146,44 @@ def test_empty_content_is_retried(monkeypatch, slept):
     assert client.generate("hi") == "x"
 
 
+@pytest.mark.parametrize(
+    "bad_choice",
+    [
+        {"message": None},
+        {"message": {"content": None}},
+        {"message": {"content": "   "}},
+        {"finish_reason": "error", "message": {"content": "partial text"}},
+        {"error": {"message": "provider died"}, "message": {"content": "x"}},
+    ],
+)
+def test_unusable_choice_is_retried_then_succeeds(monkeypatch, slept, bad_choice):
+    bad = _FakeResponse(200, body={"choices": [bad_choice]})
+    client = _client_with(monkeypatch, [bad, _FakeResponse(200, text="fine")])
+    assert client.generate("hi") == "fine"
+    assert len(slept) == 1
+
+
+def test_message_null_every_attempt_raises_empty_response_error(monkeypatch, slept):
+    bad = _FakeResponse(200, body={"choices": [{"message": None}]})
+    client = _client_with(monkeypatch, [bad for _ in range(MAX_ATTEMPTS)])
+    with pytest.raises(EmptyResponseError):
+        client.generate("hi")
+
+
+def test_finish_reason_length_returns_stripped_text_and_warns(
+    monkeypatch, slept, caplog
+):
+    body = {
+        "choices": [
+            {"finish_reason": "length", "message": {"content": "  cut off  "}}
+        ]
+    }
+    client = _client_with(monkeypatch, [_FakeResponse(200, body=body)])
+    with caplog.at_level("WARNING"):
+        assert client.generate("hi") == "cut off"
+    assert "truncated" in caplog.text
+
+
 def test_empty_every_attempt_raises_empty_response_error(monkeypatch, slept):
     client = _client_with(monkeypatch, [_empty() for _ in range(MAX_ATTEMPTS)])
     with pytest.raises(EmptyResponseError):

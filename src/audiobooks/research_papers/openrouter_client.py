@@ -200,8 +200,19 @@ class OpenRouterClient:
                 f"OpenRouter returned no choices for {self.model}"
                 + (f": {err}" if err else "")
             )
-        content = choices[0].get("message", {}).get("content")
+        choice = choices[0] or {}
+        finish_reason = choice.get("finish_reason")
+        if finish_reason == "error" or choice.get("error"):
+            # A provider failure mid-generation; any partial text is unusable.
+            raise EmptyResponseError(
+                f"OpenRouter {self.model} errored mid-generation: "
+                f"{choice.get('error') or finish_reason}"
+            )
+        # "message" can be present but null; whitespace-only counts as empty.
+        content = ((choice.get("message") or {}).get("content") or "").strip()
         if not content:
             raise EmptyResponseError(f"OpenRouter returned empty content for {self.model}")
+        if finish_reason == "length":
+            logger.warning(f"OpenRouter {self.model} hit max tokens; reply truncated")
         logger.info(f"OpenRouter model succeeded: {self.model}")
         return content
