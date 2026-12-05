@@ -1,7 +1,6 @@
 """Transcript generator using OpenRouter (sequential calls with rate limiting)."""
 
 import logging
-from itertools import zip_longest
 from pathlib import Path
 from typing import List
 
@@ -62,51 +61,69 @@ class OpenRouterTranscriptGenerator(TranscriptGenerator):
             date_str: Date string for the digest.
 
         Returns:
-            Complete transcript text.
+            Complete transcript text. Papers whose LLM call failed are skipped.
+
+        Raises:
+            RuntimeError: if there were papers and every one of them failed.
         """
         system_prompt = self._load_system_prompt()
 
-        deep_dive_transcripts: List[str] = []
-        if deep_dive_papers:
-            for i, paper in enumerate(deep_dive_papers):
-                prompt = self._build_single_paper_prompt(paper, date_str)
-                estimated_input_tokens = (
-                    len(system_prompt) + len(prompt)
-                ) // CHARS_PER_TOKEN
+        # Keep each paper with its own transcript so a skipped paper can never
+        # shift the WIKI_SOURCE_URL markers onto the wrong section.
+        pairs: List[tuple[PaperContent, str]] = []
+        skipped: List[PaperContent] = []
+        for i, paper in enumerate(deep_dive_papers):
+            prompt = self._build_single_paper_prompt(paper, date_str)
+            estimated_input_tokens = (
+                len(system_prompt) + len(prompt)
+            ) // CHARS_PER_TOKEN
 
-                self._wait_for_rate_limit(estimated_input_tokens)
+            self._wait_for_rate_limit(estimated_input_tokens)
 
-                logger.info(
-                    f"Generating transcript for paper {i + 1}/{len(deep_dive_papers)}: "
-                    f"{paper.title}"
-                )
+            logger.info(
+                f"Generating transcript for paper {i + 1}/{len(deep_dive_papers)}: "
+                f"{paper.title}"
+            )
+            transcript = ""
+            try:
                 transcript = self._llm_client.generate(prompt, system_prompt)
-                deep_dive_transcripts.append(transcript)
-
-                # Log estimated token usage for the response as well
-                estimated_output_tokens = len(transcript) // CHARS_PER_TOKEN
-                total_tokens = estimated_input_tokens + estimated_output_tokens
-                self._record_usage(total_tokens)
-
-                logger.info(
-                    f"Paper {i + 1}/{len(deep_dive_papers)} done "
-                    f"(~{total_tokens:,} tokens estimated)"
+            except Exception as e:
+                # One bad paper must not discard the rest of the day's digest.
+                logger.error(
+                    f"Paper {i + 1}/{len(deep_dive_papers)} failed, skipping "
+                    f"({paper.url}): {e}"
                 )
+                skipped.append(paper)
+                continue
+            finally:
+                # Record usage even for failed calls: they may have sent requests.
+                estimated_output_tokens = len(transcript) // CHARS_PER_TOKEN
+                self._record_usage(estimated_input_tokens + estimated_output_tokens)
+
+            pairs.append((paper, transcript))
+            logger.info(
+                f"Paper {i + 1}/{len(deep_dive_papers)} done "
+                f"(~{estimated_input_tokens + estimated_output_tokens:,} "
+                f"tokens estimated)"
+            )
+
+        if deep_dive_papers and not pairs:
+            raise RuntimeError(
+                f"Every deep-dive transcript call failed ({len(skipped)} papers)"
+            )
+        if skipped:
+            logger.warning(
+                f"Skipped {len(skipped)}/{len(deep_dive_papers)} papers: "
+                + ", ".join(p.url for p in skipped)
+            )
 
         # Prepend a machine-readable URL marker to each section so the wiki
         # ingestion engine can associate the original paper URL with the
         # concepts it extracts — without relying on the LLM to re-find URLs.
-        annotated_parts = []
-        for paper, transcript in zip_longest(
-            deep_dive_papers, deep_dive_transcripts, fillvalue=None
-        ):
-            if paper is None or transcript is None:
-                raise ValueError(
-                    "Expected equal counts of deep dive papers and transcripts"
-                )
-            marker = f"<!-- WIKI_SOURCE_URL: {paper.url} -->"
-            annotated_parts.append(f"{marker}\n{transcript.strip()}")
-        return "\n\n".join(annotated_parts)
+        return "\n\n".join(
+            f"<!-- WIKI_SOURCE_URL: {paper.url} -->\n{transcript.strip()}"
+            for paper, transcript in pairs
+        )
 
     def _load_system_prompt(self) -> str:
         """Load the narrator system prompt."""

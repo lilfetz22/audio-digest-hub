@@ -94,14 +94,52 @@ class TestPerPaperGeneration:
         assert "Deep dive on Agent-Based Optimization" in result
         assert "Deep dive on Foundation Model for Code" in result
 
-    def test_handles_api_error(
+    def test_one_failing_paper_is_skipped_and_markers_stay_aligned(
         self, generator, deep_dive_papers
     ):
-        """Should raise on API error (pipeline handles the exception)."""
+        """A failed paper is dropped; the survivor keeps its own URL marker."""
+        generator._llm_client.generate.side_effect = [
+            Exception("API error"),
+            "Deep dive on Foundation Model for Code.",
+        ]
+
+        result = generator.generate(deep_dive_papers, "2026-03-14")
+
+        assert "Deep dive on Foundation Model for Code." in result
+        assert deep_dive_papers[1].url in result
+        assert deep_dive_papers[0].url not in result
+        marker = f"<!-- WIKI_SOURCE_URL: {deep_dive_papers[1].url} -->\n"
+        assert result.startswith(marker + "Deep dive on Foundation")
+
+    def test_failed_first_paper_does_not_shift_later_markers(
+        self, generator, deep_dive_papers
+    ):
+        """Skipping the first paper must not attach its URL to the second text."""
+        generator._llm_client.generate.side_effect = [
+            "Deep dive on Agent-Based Optimization.",
+            Exception("boom"),
+        ]
+        result = generator.generate(deep_dive_papers, "2026-03-14")
+        assert result == (
+            f"<!-- WIKI_SOURCE_URL: {deep_dive_papers[0].url} -->\n"
+            "Deep dive on Agent-Based Optimization."
+        )
+
+    def test_raises_when_every_paper_fails(self, generator, deep_dive_papers):
+        """If no paper produced a transcript the caller must hear about it."""
         generator._llm_client.generate.side_effect = Exception("API error")
 
-        with pytest.raises(Exception):
+        with pytest.raises(RuntimeError, match="Every deep-dive"):
             generator.generate(deep_dive_papers, "2026-03-14")
+
+    def test_failed_calls_are_recorded_by_rate_limiter(
+        self, generator, deep_dive_papers
+    ):
+        """Usage is recorded even when the call fails."""
+        generator._llm_client.generate.side_effect = [Exception("x"), "ok"]
+        generator._token_usage = []
+        generator.generate(deep_dive_papers, "2026-03-14")
+        assert len(generator._token_usage) == 2
 
 
 class TestRateLimiting:
