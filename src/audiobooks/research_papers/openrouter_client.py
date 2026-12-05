@@ -33,6 +33,7 @@ MAX_ATTEMPTS = 4
 BASE_DELAY = 5  # seconds; doubles per attempt
 MAX_DELAY = 60  # 1 minute cap
 RETRYABLE_STATUS = (429, 500, 502, 503, 504)
+ERROR_BODY_LOG_CHARS = 300  # cap on how much of an HTTP error body is logged
 
 
 class EmptyResponseError(RuntimeError):
@@ -121,6 +122,14 @@ def post_with_retries(
                 )
                 time.sleep(delay)
                 continue
+            if response.status_code >= 400:
+                # The body holds the real reason (context length, bad
+                # response_format, credits). It never contains request headers,
+                # so a short excerpt is safe to log.
+                logger.warning(
+                    f"{label} returned {response.status_code}: "
+                    f"{response.text[:ERROR_BODY_LOG_CHARS]}"
+                )
             response.raise_for_status()
             try:
                 data = response.json()

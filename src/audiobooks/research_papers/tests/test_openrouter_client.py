@@ -52,11 +52,12 @@ def test_unparseable_value_returns_none():
 
 
 class _FakeResponse:
-    def __init__(self, status_code, headers=None, text=None, body=None):
+    def __init__(self, status_code, headers=None, text=None, body=None, error_text=""):
         self.status_code = status_code
         self.headers = headers or {}
         self._text = text
         self._body = body
+        self.text = error_text  # raw HTTP body, as httpx.Response.text
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -208,6 +209,18 @@ def test_400_raises_immediately_without_sleep(monkeypatch, slept):
         client.generate("hi")
     assert slept == []
     assert len(client.post_calls) == 1
+
+
+def test_non_retryable_4xx_body_is_logged_truncated(monkeypatch, slept, caplog):
+    long_body = "context length exceeded " + "x" * 1000
+    client = _client_with(monkeypatch, [_FakeResponse(400, error_text=long_body)])
+    with caplog.at_level("WARNING"):
+        with pytest.raises(httpx.HTTPStatusError):
+            client.generate("hi")
+    assert "returned 400: context length exceeded" in caplog.text
+    assert long_body[:300] in caplog.text
+    assert long_body[:301] not in caplog.text
+    assert "Bearer" not in caplog.text
 
 
 def test_429_every_attempt_raises_after_max_attempts(monkeypatch, slept):
