@@ -15,11 +15,8 @@ import run_wiki_ingestion as rwi
 _FAKE_CONFIG = {
     "api_url": "https://fake-api.com",
     "api_key": "fake-api-key",
-    "gemini_api_key": "fake-gemini-key",
-    "wiki_model": "fake-model",
-    "wiki_backup_api_key": None,
-    "openrouter_api_key": None,
-    "openrouter_model": None,
+    "openrouter_api_key": "fake-openrouter-key",
+    "openrouter_model": "fake/model",
     "wiki_auto_commit": False,
     "wiki_auto_push": False,
     "wiki_push_parent": False,
