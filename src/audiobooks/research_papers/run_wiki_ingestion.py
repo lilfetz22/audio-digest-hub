@@ -13,7 +13,7 @@ wiki pipeline instead (one classify+extract LLM call per transcript
 section, routed through OpenRouter, then concept-page upsert). That path is
 kept around in case the LLM wiki is revisited later, but is not used by
 default — it was the single biggest contributor to multi-hour pipeline
-runs (see the ingestion.py / gemini_client.py history for why).
+runs (see the ingestion.py history for why).
 
 Either way, this runs as its own pipeline step, after generate_audiobook.py,
 non-fatal to the rest of the pipeline (see pipeline.py's
@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # generate_audiobook.py — this is the same sys.path entry inserted above.
 from date_range import DEFAULT_MAX_BACKFILL_DAYS, resolve_transcript_dates
 
+from research_papers.llm_clients import GEMINI_FALLBACK_MODEL, build_llm_client
 from research_papers.paths import RAW_CONTENT_DIR
 from research_papers.run_research_pipeline import load_config
 from research_papers.wiki_engine.ingestion import WikiIngestionEngine
@@ -151,21 +152,25 @@ def main():
         return 0
 
     try:
+        # Constructing the client makes no network call; it is only used on
+        # the opt-in --llm-wiki path.
+        llm_client = build_llm_client(
+            openrouter_api_key=config["openrouter_api_key"],
+            openrouter_model=config["openrouter_model"],
+            gemini_api_key=config.get("gemini_api_key"),
+            gemini_model=config.get("gemini_fallback_model", GEMINI_FALLBACK_MODEL),
+        )
         wiki_engine = WikiIngestionEngine(
             wiki_dir=wiki_dir,
             repo_root=wiki_dir,  # wiki is its own git repo (submodule); commit inside it
             parent_root=parent_root,
-            api_key=config["gemini_api_key"],
-            model_name=config["wiki_model"],
-            backup_api_key=config["wiki_backup_api_key"],
-            openrouter_api_key=config.get("openrouter_api_key"),
-            openrouter_model=config.get("openrouter_model"),
+            llm_client=llm_client,
             auto_commit=config["wiki_auto_commit"],
             auto_push=config["wiki_auto_push"],
             push_parent=config["wiki_push_parent"],
         )
-    except KeyError as exc:
-        logger.error("Missing config key required for wiki ingestion: %s", exc)
+    except (KeyError, ValueError) as exc:
+        logger.error("Missing/invalid config required for wiki ingestion: %s", exc)
         return 1
 
     if args.llm_wiki:
