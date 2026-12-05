@@ -67,7 +67,7 @@ class TranscriptClassifier:
     def _llm_generate(
         self, user_prompt: str, system_prompt: str, response_format: dict | None = None
     ) -> str | None:
-        """Call the injected LLM client (an OpenRouterClient)."""
+        """Call the injected LLM client (an `LLMClient`, normally the shared `FallbackLLMClient`)."""
         if self.llm_client is None:
             return None
         return self.llm_client.generate(user_prompt, system_prompt, response_format)
