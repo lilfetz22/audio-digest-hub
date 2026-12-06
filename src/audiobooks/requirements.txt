@@ -1,10 +1,11 @@
 requests
 httpx
 google-genai
-# mcp 2.0.0 renamed the exception class McpError -> MCPError and changed its
-# constructor signature (code, message, data=...) instead of (ErrorData). Pin
-# below that until wiki_engine/mcp_server.py and its tests are ported to the
-# new API. Verified working against 1.29.0 (the latest 1.x release).
+# mcp 2.0.0 renamed the exception class McpError -> MCPError, changed its
+# constructor to (code, message, data=...), and replaced the @server.call_tool
+# decorators with on_list_tools/on_call_tool handlers. wiki_engine/mcp_server.py
+# and its tests are ported to that API; verified against 2.3.0 (stdio handshake
+# plus the unit suite).
 mcp<3.0.0
 google-api-python-client
 google-auth-oauthlib

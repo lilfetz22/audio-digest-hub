@@ -22,11 +22,9 @@ from typing import ClassVar, List, Optional
 import yaml
 
 try:
-    from mcp import McpError
-    from mcp.types import ErrorData
+    from mcp import MCPError
 except ImportError:  # pragma: no cover
-    McpError = None  # type: ignore[assignment,misc]
-    ErrorData = None  # type: ignore[assignment,misc]
+    MCPError = None  # type: ignore[assignment,misc]
 
 from .query_saver import QuerySaver
 from .search import WikiSearch
@@ -173,7 +171,7 @@ class WikiMcpServer:
         """Return the raw Markdown content of a wiki page.
 
         Raises:
-            McpError: (NOT_FOUND) if the path does not exist or escapes the wiki dir.
+            MCPError: (NOT_FOUND) if the path does not exist or escapes the wiki dir.
         """
         raw_path = arguments.get("path", "")
         if not raw_path:
@@ -188,10 +186,10 @@ class WikiMcpServer:
         try:
             target.relative_to(self.wiki_dir)
         except ValueError:
-            raise McpError(ErrorData(code=_NOT_FOUND_CODE, message="path traversal not allowed"))
+            raise MCPError(code=_NOT_FOUND_CODE, message="path traversal not allowed")
 
         if not target.exists() or not target.is_file():
-            raise McpError(ErrorData(code=_NOT_FOUND_CODE, message=f"page not found: {raw_path}"))
+            raise MCPError(code=_NOT_FOUND_CODE, message=f"page not found: {raw_path}")
 
         return target.read_text(encoding="utf-8")
 
@@ -255,7 +253,7 @@ class WikiMcpServer:
             return f"Error: unknown tool '{tool_name}'"
         try:
             return handler(arguments)
-        except McpError:
+        except MCPError:
             raise  # propagate MCP-typed errors to the transport layer
         except Exception as exc:
             logger.exception("Tool '%s' raised an unhandled error", tool_name)
@@ -296,25 +294,27 @@ def _build_mcp_server(wiki_mcp: WikiMcpServer):
             "Install it with: pip install mcp"
         ) from exc
 
-    server = Server("llm-wiki")
+    # mcp>=2 takes request handlers as constructor arguments; the old
+    # @server.list_tools()/@server.call_tool() decorators are gone.
+    async def list_tools(ctx, params) -> mcp_types.ListToolsResult:
+        return mcp_types.ListToolsResult(
+            tools=[
+                mcp_types.Tool(
+                    name=t["name"],
+                    description=t["description"],
+                    input_schema=t["inputSchema"],
+                )
+                for t in WikiMcpServer.TOOLS
+            ]
+        )
 
-    @server.list_tools()
-    async def list_tools() -> list:
-        return [
-            mcp_types.Tool(
-                name=t["name"],
-                description=t["description"],
-                inputSchema=t["inputSchema"],
-            )
-            for t in WikiMcpServer.TOOLS
-        ]
+    async def call_tool(ctx, params) -> mcp_types.CallToolResult:
+        result = wiki_mcp.dispatch(params.name, params.arguments or {})
+        return mcp_types.CallToolResult(
+            content=[mcp_types.TextContent(type="text", text=result)]
+        )
 
-    @server.call_tool()
-    async def call_tool(name: str, arguments: dict) -> list:
-        result = wiki_mcp.dispatch(name, arguments or {})
-        return [mcp_types.TextContent(type="text", text=result)]
-
-    return server
+    return Server("llm-wiki", on_list_tools=list_tools, on_call_tool=call_tool)
 
 
 async def _run_server(wiki_dir: str) -> None:

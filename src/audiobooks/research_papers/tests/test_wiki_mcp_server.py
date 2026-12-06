@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-from mcp import McpError
+from mcp import MCPError
 
 from wiki_engine.mcp_server import WikiMcpServer
 from wiki_engine.search import WikiSearchResult
@@ -118,7 +118,7 @@ class TestWikiGetPage:
         assert result == "# Attention\nsome content"
 
     def test_not_found_raises_mcp_error(self, server: WikiMcpServer):
-        with pytest.raises(McpError) as exc_info:
+        with pytest.raises(MCPError) as exc_info:
             server.handle_wiki_get_page({"path": "concepts/nonexistent.md"})
         assert "not found" in str(exc_info.value).lower()
 
@@ -126,7 +126,7 @@ class TestWikiGetPage:
         # Create a file outside wiki_dir to attempt to read
         secret = wiki_dir.parent / "secrets.txt"
         secret.write_text("top secret", encoding="utf-8")
-        with pytest.raises(McpError) as exc_info:
+        with pytest.raises(MCPError) as exc_info:
             server.handle_wiki_get_page({"path": "../../secrets.txt"})
         # Most importantly — the secret content must NOT appear in the error
         assert "top secret" not in str(exc_info.value)
