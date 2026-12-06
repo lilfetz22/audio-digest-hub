@@ -78,7 +78,6 @@ class WikiLinter:
         self,
         wiki_dir: str,
         llm_client=None,
-        model_name: str = "gemini-3.1-flash-lite-preview",
         git_manager: Optional[WikiGitManager] = None,
         index_builder: Optional[IndexBuilder] = None,  # Added index_builder
         auto_commit: bool = False,
@@ -96,7 +95,6 @@ class WikiLinter:
         self.sources_dir = self.wiki_dir / "sources"
         self.queries_dir = self.wiki_dir / "queries"
         self.llm_client = llm_client
-        self.model_name = model_name
         self.git_manager = git_manager or WikiGitManager(
             repo_root=str(repo_root) if repo_root else self.wiki_dir.parent,
             wiki_dir=str(self.wiki_dir),
@@ -233,22 +231,10 @@ class WikiLinter:
         system_prompt: str | None = None,
         response_format: dict | None = None,
     ) -> str | None:
-        """Call the LLM, routing through the fallback client when available."""
+        """Call the injected LLM client (an `LLMClient`, normally the shared `FallbackLLMClient`)."""
         if self.llm_client is None:
             return None
-        # GeminiClientWithFallback exposes .generate(); legacy bare clients do not.
-        try:
-            from ..gemini_client import GeminiClientWithFallback
-        except ImportError:
-            from research_papers.gemini_client import GeminiClientWithFallback
-        if isinstance(self.llm_client, GeminiClientWithFallback):
-            return self.llm_client.generate(user_prompt, system_prompt, response_format)
-        response = self.llm_client.models.generate_content(
-            model=self.model_name,
-            contents=user_prompt,
-            config={"system_instruction": system_prompt} if system_prompt else {},
-        )
-        return response.text
+        return self.llm_client.generate(user_prompt, system_prompt, response_format)
 
     def find_implicit_concepts(self, min_mentions: int = 3) -> List[dict]:
         """Find terms mentioned frequently that lack their own concept page.
@@ -303,12 +289,9 @@ class WikiLinter:
                     "type='implicit_concept', description, pages_involved, severity, term, mention_count.\n\n"
                     f"Candidates: {json.dumps(implicit)}"
                 )
-                response = self.llm_client.models.generate_content(
-                    model=self.model_name,
-                    contents=llm_prompt,
-                    config={"system_instruction": LINT_SYSTEM_PROMPT},
-                )
-                result_text = response.text.strip()
+                result_text = self._llm_generate(
+                    llm_prompt, LINT_SYSTEM_PROMPT
+                ).strip()
                 if result_text.startswith("```"):
                     result_text = result_text.split("\n", 1)[1]
                     result_text = result_text.rsplit("```", 1)[0]

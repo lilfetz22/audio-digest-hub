@@ -74,7 +74,7 @@ The system follows SOLID principles with dependency injection throughout:
 │                                                                     │
 │  ┌──────────────────────┐  ┌──────────────────────────────────┐     │
 │  │ TranscriptGenerator  │  │ FeedbackManager + FeedbackClient │     │
-│  │ Gemini Pro narration │  │ (preference learning loop)       │     │
+│  │ OpenRouter narration │  │ (preference learning loop)       │     │
 │  └──────────────────────┘  └──────────────────────────────────┘     │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -112,7 +112,7 @@ EmbeddingPaperScorer scores every paper 1-10 in one ranking
     ▼
 TranscriptGenerator
     │
-    ├── Deep-dive papers → individual Gemini 3.1 Pro calls
+    ├── Deep-dive papers → individual OpenRouter LLM calls
     │   Each paper gets a thorough, standalone narration segment
     │
     └── Summary papers → plain text assembly (no LLM call)
@@ -173,9 +173,7 @@ Downloads full paper content for deep-dive papers only:
 ### Paper Scorer
 
 **File:** [paper_scorer.py](paper_scorer.py)
-**Class:** `GeminiPaperScorer` (implements `PaperScorer`)
-
-**Active class:** `EmbeddingPaperScorer` (implements `PaperScorer`), constructed by `run_research_pipeline.py`.
+**Class:** `EmbeddingPaperScorer` (implements `PaperScorer`), constructed by `run_research_pipeline.py`.
 
 Scores **every paper from both sources together** (arXiv and HuggingFace) by cosine similarity between a local sentence-transformers embedding of each paper's title + abstract and an embedding of the interest query. No API calls are made. The model (`all-MiniLM-L6-v2` by default, ~80 MB) is downloaded on first use and cached.
 
@@ -185,14 +183,12 @@ Scores **every paper from both sources together** (arXiv and HuggingFace) by cos
 
 **Tiering**: the pipeline sorts all scored papers by score descending and takes the top `TOP_N_DEEP_DIVE` (default 10) as `"deep_dive"`. Everything else is `"summary"`. There is no per-source or per-category quota. The scorer's own `top_n` (from `TOP_N_THRESHOLD`) only sets the tier labels it returns, and the pipeline ignores them.
 
-**Gemini scorer (not wired):** `GeminiPaperScorer` in the same file scores papers with Gemini Flash using [prompts/scorer_system.txt](prompts/scorer_system.txt). `run_research_pipeline.py` does not construct it today. If it is re-enabled, it scores in batches of 50 with JSON output at temperature 0.1, and falls back to all-`"summary"` on failure.
-
 ### Transcript Generator
 
 **File:** [transcript_generator.py](transcript_generator.py)
-**Class:** `GeminiTranscriptGenerator` (implements `TranscriptGenerator`)
+**Class:** `OpenRouterTranscriptGenerator` (implements `TranscriptGenerator`)
 
-Generates the final podcast transcript using sequential Gemini API calls with rate limiting:
+Generates the final podcast transcript using sequential OpenRouter calls (through the shared `OpenRouterClient`) with rate limiting:
 
 **Deep-dive papers** — each paper gets its **own individual LLM call** with the full paper text, producing a thorough standalone narration segment. Each section is prefixed with a machine-readable HTML comment:
 
@@ -206,34 +202,37 @@ This marker lets the wiki ingestion engine reliably associate the original paper
 
 **No Interrogator quiz:** the old LLM-generated "Interrogator" Q&A episode was removed. Instead, `pipeline.py` appends a deterministic `=== TODAY'S TRIAGE ===` recap built by [triage_preview.py](triage_preview.py) (`build_triage_preview`, no LLM call) that lists each deep-dive title and hook and points the listener at the Research Triage page. It is omitted when no triage cards were produced.
 
-**Shared rate limiter:** [rate_limiter.py](rate_limiter.py) holds `GeminiRateLimiter` (15 RPM / 1M TPM sliding window). `run_research_pipeline.py` builds one instance and hands it to both `GeminiTranscriptGenerator` and `GeminiTriageGenerator` so their combined calls stay under the free-tier limits.
+**Shared rate limiter:** [rate_limiter.py](rate_limiter.py) holds `RateLimiter` (sliding 60 s window, 20 requests/minute to match OpenRouter's free-model limit, plus a coarse 1M tokens/minute guard; OpenRouter documents no token limit). `run_research_pipeline.py` builds one instance and hands it to both `OpenRouterTranscriptGenerator` and `OpenRouterTriageGenerator` so their combined calls stay under the limit.
 
 ### Triage Generator
 
 **File:** [triage_generator.py](triage_generator.py)
-**Class:** `GeminiTriageGenerator` (implements `TriageGenerator`)
+**Class:** `OpenRouterTriageGenerator` (implements `TriageGenerator`)
 
-Produces the data behind the Research Triage page, always through `GeminiClientWithFallback`. Every failure is logged and non-fatal: a paper that fails simply has no card/hook, and triage errors never block the transcript or the Supabase push.
+Produces the data behind the Research Triage page, always through the shared `OpenRouterClient`. Every failure is logged and non-fatal: a paper that fails simply has no card/hook, and triage errors never block the transcript or the Supabase push.
 
 - `generate_cards(deep_dive)` — one call per deep-dive paper ([prompts/triage_card_system.txt](prompts/triage_card_system.txt)). Returns `{url: card}` where a card is `{"hook", "focus_tags", "problem", "mechanism", "tradeoffs": {"latency_cost", "failure_modes", "data_requirements"}, "so_what", "exec_takeaway", "hype_check"}`.
 - `generate_hooks(papers)` — batched, 40 abstracts per call ([prompts/triage_hook_system.txt](prompts/triage_hook_system.txt)). Returns `{url: {"hook", "focus_tags"}}`.
 - `focus_tags` are restricted to `models.FOCUS_TAGS` (`agentic_engineering`, `llm_vlm_evaluation`, `supply_chain_ai`, `cv_vlm_ocr`); unknown tags are dropped. Responses are parsed defensively (code fences stripped, required keys validated).
 
-**Multi-tier API key & model fallback:**
+### LLM Clients (OpenRouter first, Gemini fallback)
 
-The generator supports automatic failover across multiple API keys and models to maximise uptime:
+**Files:** [openrouter_client.py](openrouter_client.py) (primary), [llm_clients.py](llm_clients.py) (Gemini fallback + wrapper)
+**Interface:** anything with `generate(user_prompt, system_prompt=None, response_format=None)` (`interfaces.LLMClient`)
 
-1. **Primary API key** — tries the configured model chain (`gemini-3.1-flash-lite-preview` → `gemini-3-flash-preview` → `gemini-2.5-pro`)
-2. **Backup API key** (optional) — same model chain on a second free-tier key
-3. **OpenRouter** (optional) — final fallback for any Gemini failure once all Gemini tiers are exhausted, using `OPENROUTER_MODEL` via OpenRouter's OpenAI-compatible endpoint
+Every LLM call in the pipeline (transcripts, triage cards, triage hooks, preference-profile interest extraction, and wiki ingestion when `--llm-wiki` is used) goes through one shared object built by `llm_clients.build_llm_client`. `run_research_pipeline.py` builds **one** client and **one** `RateLimiter` and injects the client into `OpenRouterTranscriptGenerator`, `OpenRouterTriageGenerator` and `PreferenceProfileManager(llm_client=...)`, and the limiter into the two generators only (preference extraction is one call per run and is not rate-limited). The primary model is `OPENROUTER_MODEL` from config.
 
-On any Gemini failure (429 quota, other client errors, or exhausted retries), the system moves to the next API key tier, then falls through to OpenRouter as a last resort. Each model gets up to 4 retries with exponential backoff (5s base, capped at 1 minute). Network errors (`httpx.ReadError`, `httpx.ConnectError`, etc.) are also retried. OpenRouter retries honour a server-supplied `Retry-After` header (delta-seconds or HTTP-date) when present, clamped to the same 1-minute cap, and fall back to exponential backoff otherwise.
+**Retries:** up to 4 attempts with jittered exponential back-off (5 s base, capped at 60 s) for 429/5xx responses, network errors, 120 s request timeouts, and empty 200 responses (no choices or empty content). A server-supplied `Retry-After` header (delta-seconds or HTTP-date) is honoured, clamped to the same 60 s cap. Non-retryable HTTP errors (e.g. 400/401/404) raise immediately.
 
-**Model locking:** once a model succeeds, it is reused for all subsequent calls in the same run. If the locked-in model later fails, the full fallback chain is re-entered. The locked-in `(client, model)` pair is stored as a single tuple behind a lock, so concurrent callers (e.g. parallel wiki section analysis) never see a half-updated combination and only one thread walks the tier chain at a time.
+**Gemini fallback:** `FallbackLLMClient` wraps the OpenRouter client. If a call still fails after OpenRouter's retries, or OpenRouter rejects it outright (for example a context-size error from a small random model), the same call is retried once on Gemini via `GeminiFallbackClient` (model `gemini-flash-latest` by default, a Google alias that moves to the newest Flash release and may point at a preview build; set `[Gemini] FALLBACK_MODEL` to pin a stable ID). The Gemini call has its own 120 s timeout and up to 4 attempts on 5xx/network/timeout/empty replies; 4xx errors (bad key, quota) are not retried. `response_format` is ignored on Gemini, so callers still validate output. Gemini is optional: with no `[Gemini] API_KEY` the client is OpenRouter-only. If both providers fail the exception propagates; triage swallows it per paper (that paper simply has no card/hook), the transcript step does not.
 
-**Wiki ingestion uses OpenRouter exclusively:** when `[OpenRouter]` is configured, the wiki ingestion engine bypasses the Gemini tiers entirely and uses `OPENROUTER_MODEL` as its only LLM option. This only applies to the opt-in `--llm-wiki` / `ingest_transcript` path — the default `archive_raw_summary` path makes no LLM calls at all.
+**Rate limits:** OpenRouter's free models allow 20 requests/minute, enforced by `RateLimiter`. Free accounts also have a daily cap of 50 requests/day, or 1,000/day once the account has purchased about 10 credits. A full daily run can approach the lower cap, so check your account tier.
 
-**Structured JSON outputs (wiki engine):** the section analyzer, classifier, concept extractor, and linter request OpenRouter [structured outputs](https://openrouter.ai/docs/features/structured-outputs) via `response_format` with a `json_schema` derived from Pydantic models (the single source of truth for both the schema and response validation). Responses are validated against those models; fields that fail validation are skipped or fall back rather than corrupting a page. If a response is empty or unparseable, the same `OPENROUTER_MODEL` is called again once (code fences and surrounding prose are also tolerated) before the call gives up and logs the raw snippet — so a malformed reply is retried instead of silently dropped.
+**`openrouter/free` is a random model:** the free router resolves each request to a random model from the free models that support the features the request needs, so output quality and context size vary run to run. Pin a specific model ID in `OPENROUTER_MODEL` for consistency.
+
+**Wiki ingestion:** the opt-in `--llm-wiki` / `ingest_transcript` path uses the same injected client (`WikiIngestionEngine` takes an `llm_client`). The default `archive_raw_summary` path makes no LLM calls at all.
+
+**Structured JSON outputs (wiki engine):** the section analyzer, classifier, concept extractor, and linter request OpenRouter [structured outputs](https://openrouter.ai/docs/features/structured-outputs) via `response_format` with a `json_schema` derived from Pydantic models (the single source of truth for both the schema and response validation). Responses are validated against those models; fields that fail validation are skipped or fall back rather than corrupting a page. If a response is empty or unparseable, the call is retried once through the shared client (which may land on a different free model, then on the Gemini fallback) (code fences and surrounding prose are also tolerated) before the call gives up and logs the raw snippet — so a malformed reply is retried instead of silently dropped.
 
 ### Feedback System
 
@@ -246,7 +245,7 @@ Implements a **cumulative learning loop** that improves paper scoring over time 
 
 **`PreferenceProfileManager`** — manages a local JSON file (`preference_profile.json`) that evolves over time:
 - Stores up to **50 example papers** (most recent kept when cap exceeded)
-- Uses **Gemini Flash** to extract 1-3 broad interest patterns from newly clicked papers
+- Uses the shared **OpenRouter client** to extract 1-3 broad interest patterns from newly clicked papers
 - Deduplicates learned interests
 - Formats the profile as a natural language string that is appended to the scorer's interest query
 
@@ -294,13 +293,10 @@ All models are Python `dataclass` objects for clean, immutable data passing betw
 Located in the [prompts/](prompts/) directory:
 
 ### `narrator_system.txt`
-System prompt for Gemini 3.1 Pro when generating deep-dive segments. Instructs the model to act as a knowledgeable AI researcher narrating for a data scientist audience. Defines a 5-part structure: introduction → methodology → results → implications → transition.
+System prompt for the narration model when generating deep-dive segments. Instructs the model to act as a knowledgeable AI researcher narrating for a data scientist audience. Defines a 5-part structure: introduction → methodology → results → implications → transition.
 
 ### `interest_profile.txt`
 Interest query used by the active `EmbeddingPaperScorer`. Lists the topics that raise a paper's rank: AI agents and agentic systems, optimization, and computer vision / video AI (object detection, OCR, video understanding, retail shelf monitoring). Learned preferences are appended at runtime.
-
-### `scorer_system.txt`
-System prompt for the Gemini scorer (`GeminiPaperScorer`), which is not currently wired into the pipeline. Covers the same core areas as `interest_profile.txt` and defines the 1-10 scoring rubric. Contains a `{preference_profile_section}` placeholder that gets replaced with learned user preferences at runtime.
 
 ---
 
@@ -317,17 +313,16 @@ API_KEY = your-supabase-key
 CREDENTIALS_FILE = credentials.json   # OAuth client from Google Cloud Console
 TOKEN_FILE = token.json                # Auto-created after first auth
 
-[Gemini]
+[OpenRouter]                              # Required: the primary LLM provider (missing section -> error and exit)
+OPENROUTER_API_KEY = your-openrouter-key
+OPENROUTER_MODEL = openrouter/free        # Random free model per request; pin a model ID for consistency
+
+[Gemini]                                  # Optional: fallback used only when OpenRouter fails
 API_KEY = your-gemini-api-key
-BACKUP_API_KEY = your-backup-gemini-key   # Optional: second free-tier key for failover
-GENERATION_MODEL = gemini-3.1-flash-lite-preview
+FALLBACK_MODEL = gemini-flash-latest      # Optional; this is the default
 
 [Scoring]
 MODEL_NAME = all-MiniLM-L6-v2             # Sentence-transformers model used for paper scoring
-
-[OpenRouter]                              # Optional: final fallback for summaries; sole LLM for wiki ingestion
-OPENROUTER_API_KEY = your-openrouter-key
-OPENROUTER_MODEL = openrouter/free
 
 [ResearchPapers]
 ARXIV_SENDERS = no-reply@arxiv.org
@@ -457,7 +452,7 @@ Day 1: User clicks 3 papers on Research Review page
          ↓
 Day 2: FeedbackClient fetches clicked papers from Supabase
          ↓
-Day 2: PreferenceProfileManager uses Gemini Flash to extract interest patterns
+Day 2: PreferenceProfileManager uses OpenRouter to extract interest patterns
          ↓
 Day 2: Updated preference profile appended to the scorer's interest query
          ↓
@@ -477,7 +472,7 @@ The preference profile is stored locally at `preference_profile.json` and caps a
 - **Idempotency**: re-running for the same date is a no-op if the output file exists
 - **Graceful degradation**: API failures, download errors, and malformed emails are all handled — the pipeline continues with whatever papers it can process
 - **Rate limit respect**: configurable delays between Arxiv requests (default 3s)
-- **Cost optimization**: local embedding scoring makes no API calls; Gemini is used only for transcript generation and preference extraction
+- **Cost optimization**: local embedding scoring makes no API calls; OpenRouter is used only for transcript generation, triage, and preference extraction
 - **Global ranking**: top-N selection happens across all sources and categories in one ranking
 
 ---
@@ -503,11 +498,12 @@ pytest tests/test_feedback.py -v
 |-----------|----------|
 | `test_email_parser.py` | Arxiv HTML + plain-text parsing, HuggingFace parsing, category extraction, deduplication, edge cases |
 | `test_paper_downloader.py` | Arxiv PDF extraction, HuggingFace page extraction, text cleaning, rate limiting, size limits, error handling |
-| `test_paper_scorer.py` | Scoring logic, tiering, batch processing, preference profile injection, HuggingFace bypass, JSON parsing, error fallback; embedding scorer (similarity mapping, MagicMock stubs for optional deps) |
+| `test_paper_scorer.py` | Embedding scorer: similarity-to-score mapping, tiering, sort order, preference profile appended to the interest query, empty input, neutral-score fallback on model errors (MagicMock stubs for optional deps) |
 | `test_transcript_generator.py` | Prompt construction, per-paper generation, batch mode, summary text assembly, category grouping |
 | `test_pipeline.py` | Full end-to-end orchestration, global top-N selection, idempotency, Supabase metadata push, error scenarios |
 | `test_feedback.py` | Profile loading/writing, interest extraction, growth capping, FeedbackClient API calls |
-| `test_gemini_client_retry.py` | `Retry-After` parsing (delta-seconds, HTTP-date, past dates, unparseable values), model locking, and thread-safe resolution under concurrent `generate()` calls |
+| `test_openrouter_client.py` | `Retry-After` parsing, retry/back-off on 429/5xx, timeouts and empty responses, immediate failure on non-retryable errors, request payload shape |
+| `test_llm_clients.py` | `FallbackLLMClient` (primary success, fallback on any primary failure, no-fallback re-raise), `GeminiFallbackClient` (timeout, retries, 4xx not retried, payload), `build_llm_client`, and an OpenRouter-rejects → Gemini-answers end-to-end case |
 | `test_run_wiki_ingestion.py` | `run_wiki_ingestion.py` CLI: default no-LLM archive path (idempotency skip, date-range iteration, per-date failure isolation), opt-in `--llm-wiki` path, correct done-marker per mode |
 | `test_wiki_classifier.py` | Section classification, `split_transcript_into_sections`, `extract_source_urls_from_section` (arXiv/HF markers, deduplication, malformed markers) |
 | `test_wiki_ingestion.py` | Source page creation, concept extraction, upsert, index rebuild, auto-commit, WIKI_SOURCE_URL marker preservation in concept frontmatter, combined section analysis (single call per section, legacy two-call path, parallel ordering, per-section failure isolation), `llm_merge_updates` behaviour, `archive_raw_summary` (verbatim write, frontmatter, never calls the LLM, auto-commit gating) |
@@ -680,11 +676,12 @@ Core Python packages (see `requirements.txt` in parent directory):
 
 | Package | Purpose |
 |---------|---------|
-| `google-genai` | Gemini API client (scoring + transcript generation) |
 | `pydantic` | Structured-output schemas + response validation for the wiki engine |
 | `pymupdf` | PDF text extraction for Arxiv papers |
 | `beautifulsoup4` | HTML parsing for emails and HuggingFace pages |
 | `requests` | HTTP calls for paper downloads and Supabase API |
+| `httpx` | HTTP client for OpenRouter LLM calls (`openrouter_client.py`) |
+| `google-genai` | Gemini SDK, used only by the fallback client (`llm_clients.py`) |
 | `google-api-python-client` | Gmail API access |
 | `google-auth-oauthlib` | Gmail OAuth authentication |
 | `mcp` (`<2.0.0`) | MCP stdio server SDK for `wiki_engine/mcp_server.py` |
@@ -701,11 +698,13 @@ research_papers/
 ├── models.py                    # Data classes (PaperReference, PaperContent, ScoredPaper)
 ├── email_parser.py              # Gmail → paper references (Arxiv + HuggingFace)
 ├── paper_downloader.py          # PDF/HTML → full text extraction
-├── paper_scorer.py              # Embedding relevance scoring (active); Gemini scorer (unused)
-├── transcript_generator.py      # Gemini Pro podcast narration
-├── triage_generator.py          # Gemini triage cards + hooks (non-fatal)
+├── paper_scorer.py              # Embedding relevance scoring
+├── transcript_generator.py      # OpenRouter podcast narration
+├── triage_generator.py          # OpenRouter triage cards + hooks (non-fatal)
 ├── triage_preview.py            # Deterministic spoken triage recap
-├── rate_limiter.py              # Shared Gemini RPM/TPM limiter
+├── rate_limiter.py              # Shared RPM/TPM sliding-window limiter
+├── openrouter_client.py         # OpenRouterClient: primary LLM client (retries, Retry-After, timeouts)
+├── llm_clients.py               # GeminiFallbackClient + FallbackLLMClient + build_llm_client
 ├── feedback.py                  # Preference profile management + Supabase feedback client
 ├── pipeline.py                  # Pipeline orchestrator (wires everything together)
 ├── run_research_pipeline.py     # CLI entry point (config loading, Gmail auth, arg parsing)
@@ -714,8 +713,7 @@ research_papers/
 ├── README.md                    # This file
 ├── prompts/
 │   ├── narrator_system.txt      # System prompt for deep-dive narration
-│   ├── interest_profile.txt     # Interest query for the embedding scorer
-│   └── scorer_system.txt        # Gemini scorer prompt (not wired in)
+│   └── interest_profile.txt     # Interest query for the embedding scorer
 ├── wiki_engine/
 │   ├── __init__.py
 │   ├── classifier.py        # Section classification + extract_source_urls_from_section
@@ -741,7 +739,8 @@ research_papers/
     ├── test_transcript_generator.py
     ├── test_pipeline.py
     ├── test_feedback.py
-    ├── test_gemini_client_retry.py
+    ├── test_openrouter_client.py
+    ├── test_llm_clients.py
     ├── test_run_wiki_ingestion.py
     ├── test_wiki_classifier.py
     ├── test_wiki_ingestion.py

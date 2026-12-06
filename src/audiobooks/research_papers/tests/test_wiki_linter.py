@@ -123,7 +123,7 @@ class TestWikiLinter:
                 "severity": "medium",
             }
         ])
-        mock_client.models.generate_content.return_value = mock_response
+        mock_client.generate.return_value = mock_response.text
 
         linter = WikiLinter(wiki_dir=str(wiki_with_content), llm_client=mock_client)
         contradictions = linter.find_contradictions()
@@ -217,12 +217,12 @@ class TestWikiLinter:
         mock_client = MagicMock()
         mock_response = MagicMock()
         mock_response.text = "[]"
-        mock_client.models.generate_content.return_value = mock_response
+        mock_client.generate.return_value = mock_response.text
 
         linter = WikiLinter(wiki_dir=str(wiki_dir), llm_client=mock_client)
         linter.find_contradictions()
 
-        called_contents = mock_client.models.generate_content.call_args.kwargs["contents"]
+        called_contents = mock_client.generate.call_args.args[0]
         assert called_contents.find("=== new_concept.md ===") < called_contents.find("=== old_concept.md ===")
 
     def test_run_full_lint_calls_auto_commit_when_enabled(self, wiki_with_content):

@@ -6,6 +6,13 @@ from unittest.mock import patch, MagicMock
 from research_papers.feedback import PreferenceProfileManager, FeedbackClient
 
 
+def _llm(reply):
+    """A mock LLM client whose generate() returns ``reply``."""
+    client = MagicMock()
+    client.generate.return_value = reply
+    return client
+
+
 @pytest.fixture
 def tmp_profile(tmp_path):
     """Create a temporary profile file path."""
@@ -16,7 +23,7 @@ def tmp_profile(tmp_path):
 def manager(tmp_profile):
     return PreferenceProfileManager(
         profile_path=tmp_profile,
-        api_key="test-key",
+        llm_client=_llm('["interest"]'),
     )
 
 
@@ -73,15 +80,11 @@ class TestLoadProfile:
 class TestUpdateProfile:
     """Tests for updating the preference profile."""
 
-    @patch("research_papers.feedback.genai")
-    def test_update_with_new_papers(self, mock_genai, manager, tmp_profile):
+    def test_update_with_new_papers(self, tmp_profile):
         """Should add clicked papers to the profile."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-
-        mock_response = MagicMock()
-        mock_response.text = '["multi-agent planning"]'
-        mock_client.models.generate_content.return_value = mock_response
+        manager = PreferenceProfileManager(
+            profile_path=tmp_profile, llm_client=_llm('["multi-agent planning"]')
+        )
 
         clicked = [
             {"title": "Multi-Agent Planning", "abstract": "A new approach to planning."}
@@ -95,17 +98,14 @@ class TestUpdateProfile:
         assert len(profile["example_papers"]) == 1
         assert profile["example_papers"][0]["title"] == "Multi-Agent Planning"
 
-    @patch("research_papers.feedback.genai")
-    def test_cumulative_growth(self, mock_genai, manager, tmp_profile, sample_profile):
+    def test_cumulative_growth(self, tmp_profile, sample_profile):
         """Should append to existing profile, not replace."""
         with open(tmp_profile, "w") as f:
             json.dump(sample_profile, f)
 
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-        mock_response = MagicMock()
-        mock_response.text = '["new interest area"]'
-        mock_client.models.generate_content.return_value = mock_response
+        manager = PreferenceProfileManager(
+            profile_path=tmp_profile, llm_client=_llm('["new interest area"]')
+        )
 
         clicked = [{"title": "New Paper", "abstract": "New abstract."}]
         manager.update_profile(clicked)
@@ -117,14 +117,8 @@ class TestUpdateProfile:
         assert len(profile["example_papers"]) == 3
         assert len(profile["interests_learned"]) == 3
 
-    @patch("research_papers.feedback.genai")
-    def test_caps_at_50_examples(self, mock_genai, manager, tmp_profile):
+    def test_caps_at_50_examples(self, manager, tmp_profile):
         """Should cap example_papers at 50 most recent entries."""
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-        mock_response = MagicMock()
-        mock_response.text = '["interest"]'
-        mock_client.models.generate_content.return_value = mock_response
 
         # Pre-fill with 49 papers
         existing = {
@@ -233,50 +227,36 @@ class TestProfileEdgeCases:
         import os
         assert not os.path.exists(tmp_profile)
 
-    def test_extract_interests_without_api_key(self, tmp_profile):
-        """Should return empty list when no API key is configured."""
-        manager = PreferenceProfileManager(
-            profile_path=tmp_profile,
-            api_key="",
-        )
+    def test_extract_interests_without_llm_client(self, tmp_profile):
+        """Should return empty list when no LLM client is configured."""
+        manager = PreferenceProfileManager(profile_path=tmp_profile, llm_client=None)
         result = manager._extract_interests([{"title": "Test", "abstract": "Test"}])
         assert result == []
 
-    def test_extract_interests_with_placeholder_key(self, tmp_profile):
-        """Should return empty list when API key is the placeholder."""
-        manager = PreferenceProfileManager(
-            profile_path=tmp_profile,
-            api_key="your-gemini-api-key",
-        )
-        result = manager._extract_interests([{"title": "Test", "abstract": "Test"}])
-        assert result == []
+    def test_update_profile_without_llm_client_still_saves_examples(self, tmp_profile):
+        """No LLM client: no interests learned, but the profile is still written."""
+        manager = PreferenceProfileManager(profile_path=tmp_profile)
+        manager.update_profile([{"title": "Paper", "abstract": "Abstract"}])
 
-    @patch("research_papers.feedback.genai")
-    def test_extract_interests_with_code_fenced_response(self, mock_genai, tmp_profile):
+        with open(tmp_profile) as fh:
+            profile = json.load(fh)
+        assert profile["interests_learned"] == []
+        assert len(profile["example_papers"]) == 1
+
+    def test_extract_interests_with_code_fenced_response(self, tmp_profile):
         """Should handle response wrapped in markdown code fences."""
         manager = PreferenceProfileManager(
             profile_path=tmp_profile,
-            api_key="real-key",
+            llm_client=_llm('```json\n["interest1", "interest2"]\n```'),
         )
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-        mock_response = MagicMock()
-        mock_response.text = '```json\n["interest1", "interest2"]\n```'
-        mock_client.models.generate_content.return_value = mock_response
-
         result = manager._extract_interests([{"title": "Test", "abstract": "Test"}])
         assert result == ["interest1", "interest2"]
 
-    @patch("research_papers.feedback.genai")
-    def test_extract_interests_handles_exception(self, mock_genai, tmp_profile):
-        """Should return empty list on Gemini API exception."""
-        manager = PreferenceProfileManager(
-            profile_path=tmp_profile,
-            api_key="real-key",
-        )
-        mock_client = MagicMock()
-        mock_genai.Client.return_value = mock_client
-        mock_client.models.generate_content.side_effect = Exception("API error")
+    def test_extract_interests_handles_exception(self, tmp_profile):
+        """Should return empty list on LLM client exception."""
+        llm = MagicMock()
+        llm.generate.side_effect = Exception("API error")
+        manager = PreferenceProfileManager(profile_path=tmp_profile, llm_client=llm)
 
         result = manager._extract_interests([{"title": "Test", "abstract": "Test"}])
         assert result == []

@@ -36,7 +36,7 @@ class TestTranscriptClassifier:
             "title": "Transformer Improvements",
             "paper_urls": ["https://arxiv.org/abs/2024.12345"],
         })
-        mock_client.models.generate_content.return_value = mock_response
+        mock_client.generate.return_value = mock_response.text
 
         classifier = TranscriptClassifier(llm_client=mock_client)
         results = classifier.classify(["Text about new transformer architecture"])
@@ -51,7 +51,7 @@ class TestTranscriptClassifier:
         mock_client = MagicMock()
         mock_response = MagicMock()
         mock_response.text = "not valid json at all"
-        mock_client.models.generate_content.return_value = mock_response
+        mock_client.generate.return_value = mock_response.text
 
         classifier = TranscriptClassifier(llm_client=mock_client)
         results = classifier.classify(["Some text"])
@@ -64,7 +64,7 @@ class TestTranscriptClassifier:
         mock_client = MagicMock()
         mock_response = MagicMock()
         mock_response.text = '```json\n{"category": "NLP", "title": "Language Models", "paper_urls": []}\n```'
-        mock_client.models.generate_content.return_value = mock_response
+        mock_client.generate.return_value = mock_response.text
 
         classifier = TranscriptClassifier(llm_client=mock_client)
         results = classifier.classify(["Text about language models"])
@@ -79,9 +79,7 @@ class TestTranscriptClassifier:
             json.dumps({"category": "AI Architecture", "title": "T1", "paper_urls": []}),
             json.dumps({"category": "Hardware", "title": "T2", "paper_urls": []}),
         ]
-        mock_client.models.generate_content.side_effect = [
-            MagicMock(text=r) for r in responses
-        ]
+        mock_client.generate.side_effect = responses
 
         classifier = TranscriptClassifier(llm_client=mock_client)
         results = classifier.classify(["Section 1", "Section 2"])

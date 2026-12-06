@@ -31,7 +31,7 @@ on:
 jobs:
   build-digest:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 200
     permissions:
       contents: write # needed to commit seen_papers.csv back to the repo
 
@@ -127,6 +127,13 @@ jobs:
       # 6. Run the pipeline
       # -----------------------------------------------------------------------
       - name: Run pipeline
+        # Successful runs have taken up to ~155 min. The step limit must be able
+        # to fire before the job's 200-min limit: setup steps before this one
+        # (checkout, apt, pip install of torch) eat into the job budget, and
+        # the always() steps (token persist, log upload) need time after it.
+        # A hang then fails this step instead of cancelling the whole job
+        # with no logs for the stuck part.
+        timeout-minutes: 170
         run: |
           if [ "${{ github.event.inputs.skip_cleanup }}" = "true" ]; then
             python pipeline.py --skip-cleanup

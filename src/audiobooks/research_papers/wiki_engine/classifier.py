@@ -43,11 +43,8 @@ Respond ONLY with valid JSON, no markdown formatting."""
 class TranscriptClassifier:
     """Classifies transcript sections into topic categories using an LLM."""
 
-    def __init__(
-        self, llm_client=None, model_name: str = "gemini-3.1-flash-lite-preview"
-    ):
+    def __init__(self, llm_client=None):
         self.llm_client = llm_client
-        self.model_name = model_name
         self._classify_prompt = load_prompt(
             PROMPTS_DIR, "classify_system.txt", _CLASSIFY_SYSTEM_FALLBACK
         )
@@ -70,22 +67,10 @@ class TranscriptClassifier:
     def _llm_generate(
         self, user_prompt: str, system_prompt: str, response_format: dict | None = None
     ) -> str | None:
-        """Call the LLM, routing through the fallback client when available."""
+        """Call the injected LLM client (an `LLMClient`, normally the shared `FallbackLLMClient`)."""
         if self.llm_client is None:
             return None
-        # GeminiClientWithFallback exposes .generate(); legacy bare clients do not.
-        try:
-            from ..gemini_client import GeminiClientWithFallback
-        except ImportError:
-            from research_papers.gemini_client import GeminiClientWithFallback
-        if isinstance(self.llm_client, GeminiClientWithFallback):
-            return self.llm_client.generate(user_prompt, system_prompt, response_format)
-        response = self.llm_client.models.generate_content(
-            model=self.model_name,
-            contents=user_prompt,
-            config={"system_instruction": system_prompt},
-        )
-        return response.text
+        return self.llm_client.generate(user_prompt, system_prompt, response_format)
 
     def _classify_single(self, text: str) -> ClassifiedSection:
         """Classify a single section of text."""

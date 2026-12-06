@@ -2,10 +2,14 @@ import configparser
 import datetime
 from pathlib import Path
 
+import pytest
+
 import run_research_pipeline as rrp
 
 
-def _write_config(path: Path, *, credentials="credentials.json", token="token.json"):
+def _write_config(
+    path: Path, *, credentials="credentials.json", token="token.json", openrouter=True
+):
     config = configparser.ConfigParser()
     config["WebApp"] = {
         "API_URL": "https://fake-api.com",
@@ -15,10 +19,11 @@ def _write_config(path: Path, *, credentials="credentials.json", token="token.js
         "CREDENTIALS_FILE": credentials,
         "TOKEN_FILE": token,
     }
-    config["Gemini"] = {
-        "API_KEY": "fake-gemini-key",
-        "GENERATION_MODEL": "fake-model",
-    }
+    if openrouter:
+        config["OpenRouter"] = {
+            "OPENROUTER_API_KEY": "fake-openrouter-key",
+            "OPENROUTER_MODEL": "fake-model",
+        }
     config["ResearchPapers"] = {
         "ARXIV_SENDERS": "no-reply@arxiv.org",
         "HUGGINGFACE_SENDERS": "daily@huggingface.co",
@@ -35,6 +40,95 @@ def test_load_config_resolves_paths_relative_to_config_file(tmp_path):
 
     assert config["credentials_file"] == str(tmp_path / "credentials.json")
     assert config["token_file"] == str(tmp_path / "token.json")
+
+
+def test_load_config_returns_openrouter_settings(tmp_path):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+
+    config = rrp.load_config(str(config_path))
+
+    assert config["openrouter_api_key"] == "fake-openrouter-key"
+    assert config["openrouter_model"] == "fake-model"
+
+
+def test_load_config_exits_without_openrouter_section(tmp_path):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path, openrouter=False)
+
+    with pytest.raises(SystemExit):
+        rrp.load_config(str(config_path))
+
+
+def test_load_config_reads_optional_gemini_fallback(tmp_path):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write("\n[Gemini]\nAPI_KEY = fake-gemini-key\n")
+
+    config = rrp.load_config(str(config_path))
+
+    assert config["gemini_api_key"] == "fake-gemini-key"
+    assert config["gemini_fallback_model"] == "gemini-flash-latest"
+
+
+def test_load_config_without_gemini_section_runs_openrouter_only(tmp_path):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+
+    config = rrp.load_config(str(config_path))
+
+    assert config["gemini_api_key"] is None
+    assert config["gemini_fallback_model"] == "gemini-flash-latest"
+
+
+@pytest.mark.parametrize("bad", ["your-gemini-api-key", "   ", ""])
+def test_load_config_ignores_placeholder_or_blank_gemini_key(tmp_path, bad, caplog):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write(f"\n[Gemini]\nAPI_KEY = {bad}\n")
+
+    config = rrp.load_config(str(config_path))
+
+    assert config["gemini_api_key"] is None
+
+
+def test_load_config_logs_ignored_placeholder_gemini_key(tmp_path, caplog):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write("\n[Gemini]\nAPI_KEY = your-gemini-api-key\n")
+
+    with caplog.at_level("INFO"):
+        rrp.load_config(str(config_path))
+
+    assert "Ignoring placeholder" in caplog.text
+
+
+def test_load_config_strips_whitespace_around_gemini_key(tmp_path):
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    with open(config_path, "a", encoding="utf-8") as f:
+        f.write("\n[Gemini]\nAPI_KEY =   real-key  \n")
+
+    assert rrp.load_config(str(config_path))["gemini_api_key"] == "real-key"
+
+
+@pytest.mark.parametrize("field", ["OPENROUTER_API_KEY", "OPENROUTER_MODEL"])
+@pytest.mark.parametrize("bad", ["", "   ", "your-openrouter-key"])
+def test_load_config_exits_cleanly_on_blank_openrouter_value(tmp_path, field, bad):
+    """A blank/placeholder OpenRouter value stops at config load, not after Gmail auth."""
+    config_path = tmp_path / "config.ini"
+    _write_config(config_path)
+    config = configparser.ConfigParser()
+    config.read(config_path)
+    config["OpenRouter"][field] = bad
+    with config_path.open("w", encoding="utf-8") as fh:
+        config.write(fh)
+
+    with pytest.raises(SystemExit):
+        rrp.load_config(str(config_path))
 
 
 def test_load_config_defaults_top_n_deep_dive_to_10(tmp_path):
@@ -70,17 +164,16 @@ _FAKE_CONFIG = {
     "api_key": "fake-api-key",
     "credentials_file": "credentials.json",
     "token_file": "token.json",
-    "gemini_api_key": "fake-gemini-key",
-    "generation_model": "fake-model",
-    "backup_api_key": None,
     "scoring_model_name": "fake-scoring-model",
     "arxiv_senders": ["no-reply@arxiv.org"],
     "huggingface_senders": ["daily@huggingface.co"],
     "top_n_threshold": 10,
     "top_n_deep_dive": 25,
     "arxiv_delay_seconds": 3,
-    "openrouter_api_key": None,
-    "openrouter_model": None,
+    "openrouter_api_key": "fake-openrouter-key",
+    "openrouter_model": "fake-model",
+    "gemini_api_key": None,
+    "gemini_fallback_model": "gemini-flash-latest",
 }
 
 
@@ -96,9 +189,10 @@ def _patch_main(mocker, monkeypatch, argv):
         "ArxivHFEmailParser",
         "PaperContentDownloader",
         "EmbeddingPaperScorer",
-        "GeminiTranscriptGenerator",
-        "GeminiTriageGenerator",
-        "GeminiRateLimiter",
+        "build_llm_client",
+        "OpenRouterTranscriptGenerator",
+        "OpenRouterTriageGenerator",
+        "RateLimiter",
         "PreferenceProfileManager",
         "FeedbackClient",
     ):
@@ -190,20 +284,26 @@ def test_main_continues_after_a_date_fails(mocker, monkeypatch):
     assert _processed_dates(mock_pipeline) == ["2026-08-11", "2026-08-12"]
 
 
-def test_main_shares_one_rate_limiter_between_generators(mocker, monkeypatch):
-    """Transcript and triage generators must receive the same limiter instance
-    so their combined requests stay under the free-tier RPM/TPM."""
-    mock_pipeline_cls = None
+def test_main_shares_one_client_and_rate_limiter(mocker, monkeypatch):
+    """One LLM client and one RateLimiter are shared by both generators
+    (and the preference profile) so combined requests stay under the budget."""
     _patch_main(mocker, monkeypatch, ["script", "--date", "2026-08-01"])
     mock_pipeline_cls = rrp.ResearchPaperPipeline
 
     rrp.main()
 
-    limiter = rrp.GeminiRateLimiter.return_value
-    assert rrp.GeminiRateLimiter.call_count == 1
-    assert rrp.GeminiTranscriptGenerator.call_args.kwargs["rate_limiter"] is limiter
-    assert rrp.GeminiTriageGenerator.call_args.kwargs["rate_limiter"] is limiter
+    limiter = rrp.RateLimiter.return_value
+    assert rrp.RateLimiter.call_count == 1
+    assert rrp.OpenRouterTranscriptGenerator.call_args.kwargs["rate_limiter"] is limiter
+    assert rrp.OpenRouterTriageGenerator.call_args.kwargs["rate_limiter"] is limiter
+
+    assert rrp.build_llm_client.call_count == 1
+    llm = rrp.build_llm_client.return_value
+    assert rrp.OpenRouterTranscriptGenerator.call_args.kwargs["llm_client"] is llm
+    assert rrp.OpenRouterTriageGenerator.call_args.kwargs["llm_client"] is llm
+    assert rrp.PreferenceProfileManager.call_args.kwargs["llm_client"] is llm
+
     assert (
         mock_pipeline_cls.call_args.kwargs["triage_generator"]
-        is rrp.GeminiTriageGenerator.return_value
+        is rrp.OpenRouterTriageGenerator.return_value
     )

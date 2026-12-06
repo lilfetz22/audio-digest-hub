@@ -1,47 +1,34 @@
-"""Transcript generator using Gemini (sequential realtime calls with rate limiting)."""
+"""Transcript generator using OpenRouter (sequential calls with rate limiting)."""
 
 import logging
-from itertools import zip_longest
 from pathlib import Path
 from typing import List
 
-from .gemini_client import GeminiClientWithFallback
-from .interfaces import TranscriptGenerator
+from .interfaces import LLMClient, TranscriptGenerator
 from .models import PaperContent
-from .rate_limiter import CHARS_PER_TOKEN, GeminiRateLimiter
+from .rate_limiter import CHARS_PER_TOKEN, RateLimiter
 
 logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 
-class GeminiTranscriptGenerator(TranscriptGenerator):
-    """Generates podcast transcripts using Gemini.
+class OpenRouterTranscriptGenerator(TranscriptGenerator):
+    """Generates podcast transcripts through OpenRouter.
 
-    Each deep-dive paper is sent individually via sequential realtime API calls
-    with rate limiting to stay within the free tier (15 RPM, 1M TPM).
+    Each deep-dive paper is sent individually via sequential API calls with
+    rate limiting to stay within OpenRouter's free-model limits.
     """
 
     def __init__(
         self,
-        api_key: str,
-        model_name: str = "gemini-3.1-flash-lite-preview",
-        backup_api_key: str | None = None,
-        openrouter_api_key: str | None = None,
-        openrouter_model: str | None = None,
-        rate_limiter: GeminiRateLimiter | None = None,
+        llm_client: LLMClient,
+        rate_limiter: RateLimiter | None = None,
     ):
-        self.model_name = model_name
-        self._fallback_client = GeminiClientWithFallback(
-            api_key=api_key,
-            model_name=model_name,
-            backup_api_key=backup_api_key,
-            openrouter_api_key=openrouter_api_key,
-            openrouter_model=openrouter_model,
-        )
-        # Share one limiter with other Gemini callers (e.g. the triage
-        # generator) so their combined traffic respects the free-tier limits.
-        self._rate_limiter = rate_limiter or GeminiRateLimiter()
+        self._llm_client = llm_client
+        # Share one limiter with other LLM callers (e.g. the triage generator)
+        # so their combined traffic respects the free-model limits.
+        self._rate_limiter = rate_limiter or RateLimiter()
 
     @property
     def _request_timestamps(self) -> List[float]:
@@ -74,51 +61,69 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
             date_str: Date string for the digest.
 
         Returns:
-            Complete transcript text.
+            Complete transcript text. Papers whose LLM call failed are skipped.
+
+        Raises:
+            RuntimeError: if there were papers and every one of them failed.
         """
         system_prompt = self._load_system_prompt()
 
-        deep_dive_transcripts: List[str] = []
-        if deep_dive_papers:
-            for i, paper in enumerate(deep_dive_papers):
-                prompt = self._build_single_paper_prompt(paper, date_str)
-                estimated_input_tokens = (
-                    len(system_prompt) + len(prompt)
-                ) // CHARS_PER_TOKEN
+        # Keep each paper with its own transcript so a skipped paper can never
+        # shift the WIKI_SOURCE_URL markers onto the wrong section.
+        pairs: List[tuple[PaperContent, str]] = []
+        skipped: List[PaperContent] = []
+        for i, paper in enumerate(deep_dive_papers):
+            prompt = self._build_single_paper_prompt(paper, date_str)
+            estimated_input_tokens = (
+                len(system_prompt) + len(prompt)
+            ) // CHARS_PER_TOKEN
 
-                self._wait_for_rate_limit(estimated_input_tokens)
+            self._wait_for_rate_limit(estimated_input_tokens)
 
-                logger.info(
-                    f"Generating transcript for paper {i + 1}/{len(deep_dive_papers)}: "
-                    f"{paper.title}"
+            logger.info(
+                f"Generating transcript for paper {i + 1}/{len(deep_dive_papers)}: "
+                f"{paper.title}"
+            )
+            transcript = ""
+            try:
+                transcript = self._llm_client.generate(prompt, system_prompt)
+            except Exception as e:
+                # One bad paper must not discard the rest of the day's digest.
+                logger.error(
+                    f"Paper {i + 1}/{len(deep_dive_papers)} failed, skipping "
+                    f"({paper.url}): {e}"
                 )
-                transcript = self._fallback_client.generate(prompt, system_prompt)
-                deep_dive_transcripts.append(transcript)
-
-                # Log estimated token usage for the response as well
+                skipped.append(paper)
+                continue
+            finally:
+                # Record usage even for failed calls: they may have sent requests.
                 estimated_output_tokens = len(transcript) // CHARS_PER_TOKEN
-                total_tokens = estimated_input_tokens + estimated_output_tokens
-                self._record_usage(total_tokens)
+                self._record_usage(estimated_input_tokens + estimated_output_tokens)
 
-                logger.info(
-                    f"Paper {i + 1}/{len(deep_dive_papers)} done "
-                    f"(~{total_tokens:,} tokens estimated)"
-                )
+            pairs.append((paper, transcript))
+            logger.info(
+                f"Paper {i + 1}/{len(deep_dive_papers)} done "
+                f"(~{estimated_input_tokens + estimated_output_tokens:,} "
+                f"tokens estimated)"
+            )
+
+        if deep_dive_papers and not pairs:
+            raise RuntimeError(
+                f"Every deep-dive transcript call failed ({len(skipped)} papers)"
+            )
+        if skipped:
+            logger.warning(
+                f"Skipped {len(skipped)}/{len(deep_dive_papers)} papers: "
+                + ", ".join(p.url for p in skipped)
+            )
 
         # Prepend a machine-readable URL marker to each section so the wiki
         # ingestion engine can associate the original paper URL with the
         # concepts it extracts — without relying on the LLM to re-find URLs.
-        annotated_parts = []
-        for paper, transcript in zip_longest(
-            deep_dive_papers, deep_dive_transcripts, fillvalue=None
-        ):
-            if paper is None or transcript is None:
-                raise ValueError(
-                    "Expected equal counts of deep dive papers and transcripts"
-                )
-            marker = f"<!-- WIKI_SOURCE_URL: {paper.url} -->"
-            annotated_parts.append(f"{marker}\n{transcript.strip()}")
-        return "\n\n".join(annotated_parts)
+        return "\n\n".join(
+            f"<!-- WIKI_SOURCE_URL: {paper.url} -->\n{transcript.strip()}"
+            for paper, transcript in pairs
+        )
 
     def _load_system_prompt(self) -> str:
         """Load the narrator system prompt."""
@@ -138,7 +143,7 @@ class GeminiTranscriptGenerator(TranscriptGenerator):
         return "\n".join(sections)
 
     def _wait_for_rate_limit(self, estimated_tokens: int) -> None:
-        """Block until sending another request would stay within free-tier limits."""
+        """Block until sending another request would stay within the rate limits."""
         self._rate_limiter.wait(estimated_tokens)
 
     def _record_usage(self, token_count: int) -> None:

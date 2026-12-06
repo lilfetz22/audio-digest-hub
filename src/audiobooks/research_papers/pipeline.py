@@ -154,7 +154,7 @@ class ResearchPaperPipeline:
             return
 
         # Step 7: Generate transcript. This runs before triage so that triage
-        # calls cannot use up the Gemini quota the transcript needs.
+        # calls cannot use up the LLM quota the transcript needs.
         try:
             transcript = self.transcript_generator.generate(
                 deep_dive_content, date_str

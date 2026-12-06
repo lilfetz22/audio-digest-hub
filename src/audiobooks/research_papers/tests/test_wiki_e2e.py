@@ -82,7 +82,7 @@ def mock_llm():
         ],
     })
 
-    client.models.generate_content.return_value = analyze_response
+    client.generate.return_value = analyze_response.text
     return client
 
 
