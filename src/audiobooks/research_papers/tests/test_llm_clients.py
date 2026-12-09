@@ -7,7 +7,7 @@ import httpx
 import pytest
 from google.genai import errors as genai_errors
 
-from research_papers import llm_clients
+from research_papers import llm_clients, openrouter_client
 from research_papers.llm_clients import (
     GEMINI_FALLBACK_MODEL,
     FallbackLLMClient,
@@ -312,3 +312,27 @@ def test_openrouter_failure_reaches_gemini_end_to_end(monkeypatch):
     )
 
     assert client.generate("a very long prompt") == "gemini answer"
+
+
+def test_build_with_rate_limiter_charges_openrouter_retries(monkeypatch):
+    """Every OpenRouter retry must go through the shared limiter (wait(0))."""
+    limiter = MagicMock()
+    client = build_llm_client("or-key", "openrouter/free", rate_limiter=limiter)
+
+    retry = httpx.Response(503, request=httpx.Request("POST", "http://x"))
+    ok = httpx.Response(
+        200,
+        json={"choices": [{"message": {"content": "answer"}}]},
+        request=httpx.Request("POST", "http://x"),
+    )
+    responses = [retry, ok]
+    monkeypatch.setattr(client.primary._http_client, "post", lambda *a, **k: responses.pop(0))
+    monkeypatch.setattr(openrouter_client.time, "sleep", lambda s: None)
+
+    assert client.generate("hi") == "answer"
+    limiter.wait.assert_called_once_with(0)
+
+
+def test_build_without_rate_limiter_has_no_retry_hook():
+    client = build_llm_client("or-key", "openrouter/free")
+    assert client.primary._before_retry is None
