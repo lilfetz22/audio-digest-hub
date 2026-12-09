@@ -517,7 +517,7 @@ class TestErrorHandling:
 
 
 class TestTriageIntegration:
-    """Triage cards/hooks: payload fields, preview append, non-fatal failures."""
+    """Triage cards: payload fields, preview append, non-fatal failures."""
 
     DEEP_URLS = [
         "https://arxiv.org/abs/2603.12345",
@@ -556,16 +556,12 @@ class TestTriageIntegration:
         }
 
     @patch("research_papers.pipeline.requests")
-    def test_payload_includes_hook_tags_and_card(
+    def test_payload_carries_card_hook_and_tags_for_deep_dive_only(
         self, mock_requests, mock_deps, sample_papers, tmp_path
     ):
         pipe = self._setup(mock_deps, sample_papers, tmp_path)
         tri = mock_deps["triage_generator"]
         tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
-        hf_url = sample_papers[5].url
-        tri.generate_hooks.return_value = {
-            hf_url: {"hook": "HF hook.", "focus_tags": ["cv_vlm_ocr"]}
-        }
         mock_requests.post.return_value = MagicMock(status_code=200)
 
         pipe.run("2026-03-14")
@@ -575,12 +571,15 @@ class TestTriageIntegration:
             assert papers[u]["card"]["so_what"] == "s"
             assert papers[u]["hook"] == "Card hook."
             assert papers[u]["focus_tags"] == ["agentic_engineering"]
-        assert papers[hf_url]["hook"] == "HF hook."
-        assert papers[hf_url]["focus_tags"] == ["cv_vlm_ocr"]
-        assert "card" not in papers[hf_url]
-        # Summary paper with no hook: fields are omitted, not null.
-        low = papers[sample_papers[2].url]
-        assert "hook" not in low and "focus_tags" not in low and "card" not in low
+        # Summary papers go out with title and abstract only: no LLM hook or tags.
+        for ref in sample_papers:
+            if ref.url in self.DEEP_URLS:
+                continue
+            entry = papers[ref.url]
+            assert entry["tier"] == "summary"
+            assert entry["title"] == ref.title
+            assert entry["abstract"] == ref.abstract
+            assert not {"hook", "focus_tags", "card"} & set(entry)
 
     @patch("research_papers.pipeline.requests")
     def test_no_triage_generator_payload_unchanged(
@@ -602,7 +601,6 @@ class TestTriageIntegration:
         pipe = self._setup(mock_deps, sample_papers, tmp_path)
         tri = mock_deps["triage_generator"]
         tri.generate_cards.side_effect = RuntimeError("cards down")
-        tri.generate_hooks.side_effect = RuntimeError("hooks down")
         mock_requests.post.return_value = MagicMock(status_code=200)
 
         pipe.run("2026-03-14")
@@ -618,7 +616,6 @@ class TestTriageIntegration:
         pipe = self._setup(mock_deps, sample_papers, tmp_path)
         tri = mock_deps["triage_generator"]
         tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
-        tri.generate_hooks.return_value = {}
         mock_requests.post.return_value = MagicMock(status_code=200)
 
         pipe.run("2026-03-14")
@@ -636,7 +633,6 @@ class TestTriageIntegration:
         pipe = self._setup(mock_deps, sample_papers, tmp_path)
         tri = mock_deps["triage_generator"]
         tri.generate_cards.return_value = {}
-        tri.generate_hooks.return_value = {}
         mock_requests.post.return_value = MagicMock(status_code=200)
 
         pipe.run("2026-03-14")
@@ -645,45 +641,22 @@ class TestTriageIntegration:
         assert text == "Transcript body"
 
     @patch("research_papers.pipeline.requests")
-    def test_hooks_requested_for_summary_papers_when_all_cards_exist(
+    def test_deep_dive_without_card_has_no_hook_or_tags(
         self, mock_requests, mock_deps, sample_papers, tmp_path
     ):
         pipe = self._setup(mock_deps, sample_papers, tmp_path)
         tri = mock_deps["triage_generator"]
-        tri.generate_cards.return_value = {u: self._card() for u in self.DEEP_URLS}
-        tri.generate_hooks.return_value = {}
-        mock_requests.post.return_value = MagicMock(status_code=200)
-
-        pipe.run("2026-03-14")
-
-        hook_urls = {r.url for r in tri.generate_hooks.call_args[0][0]}
-        assert hook_urls.isdisjoint(self.DEEP_URLS)
-        assert len(hook_urls) == 3
-
-    @patch("research_papers.pipeline.requests")
-    def test_deep_dive_without_card_also_gets_a_hook(
-        self, mock_requests, mock_deps, sample_papers, tmp_path
-    ):
-        pipe = self._setup(mock_deps, sample_papers, tmp_path)
-        tri = mock_deps["triage_generator"]
-        # Every card failed, so the narrated papers go through the hook pass too.
         tri.generate_cards.return_value = {}
-        tri.generate_hooks.side_effect = lambda papers: {
-            p.url: {"hook": f"Hook for {p.url}", "focus_tags": []} for p in papers
-        }
         mock_requests.post.return_value = MagicMock(status_code=200)
 
         pipe.run("2026-03-14")
 
-        hook_urls = {r.url for r in tri.generate_hooks.call_args[0][0]}
-        assert set(self.DEEP_URLS) <= hook_urls
-        assert len(hook_urls) == 6
         pushed = {
             p["url"]: p for p in mock_requests.post.call_args[1]["json"]["papers"]
         }
         for url in self.DEEP_URLS:
-            assert pushed[url]["hook"] == f"Hook for {url}"
-            assert "card" not in pushed[url]
+            assert pushed[url]["tier"] == "deep_dive"
+            assert not {"hook", "focus_tags", "card"} & set(pushed[url])
 
     @patch("research_papers.pipeline.requests")
     def test_failed_transcript_never_reaches_triage(
@@ -699,4 +672,3 @@ class TestTriageIntegration:
         # Triage runs after the transcript, so it cannot spend quota the
         # transcript needs, and a failed transcript skips it entirely.
         tri.generate_cards.assert_not_called()
-        tri.generate_hooks.assert_not_called()
