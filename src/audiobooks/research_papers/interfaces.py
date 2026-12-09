@@ -80,7 +80,7 @@ class TranscriptGenerator(ABC):
 
 
 class TriageGenerator(ABC):
-    """Contract for producing triage cards and one-line hooks for papers."""
+    """Contract for producing triage cards for deep-dive papers."""
 
     @abstractmethod
     def generate_cards(self, deep_dive: List[PaperContent]) -> Dict[str, dict]:
@@ -90,21 +90,9 @@ class TriageGenerator(ABC):
             deep_dive: Papers with full text.
 
         Returns:
-            Dict keyed by paper URL. Papers that fail are omitted; this method
-            must not raise.
-        """
-        ...
-
-    @abstractmethod
-    def generate_hooks(self, papers: List[PaperReference]) -> Dict[str, dict]:
-        """Generate a one-sentence hook and focus tags per paper.
-
-        Args:
-            papers: Papers (typically the summary tier) with abstracts.
-
-        Returns:
-            Dict keyed by paper URL of ``{"hook": str, "focus_tags": [str]}``.
-            Papers that fail are omitted; this method must not raise.
+            Dict keyed by paper URL. Each card carries the ``hook`` and
+            ``focus_tags`` shown on the triage page. Papers that fail are
+            omitted; this method must not raise.
         """
         ...
 
