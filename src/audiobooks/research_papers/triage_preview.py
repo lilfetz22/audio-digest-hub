@@ -4,12 +4,11 @@ Pure function, no LLM calls. Replaces the old LLM-generated "Interrogator" quiz
 with a short recap that points the listener at the Research Triage page.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List
 
-from .models import PaperContent, PaperReference
+from .models import PaperContent
 
 PREVIEW_HEADING = "=== TODAY'S TRIAGE ==="
-MAX_OTHER_PAPERS = 3
 
 # Spoken labels for each focus tag, used in the tag tally.
 TAG_SPOKEN_LABELS = {
@@ -64,26 +63,17 @@ def _tag_tally(tag_lists: List[List[str]]) -> str:
 def build_triage_preview(
     deep_dive: List[PaperContent],
     cards: Dict[str, dict],
-    summary_refs: List[PaperReference],
-    hooks: Dict[str, dict],
-    scores: Optional[Dict[str, float]] = None,
 ) -> str:
     """Build the spoken triage recap.
 
     Args:
         deep_dive: Narrated papers, in ranked order.
         cards: Triage cards keyed by URL (see ``TriageGenerator``).
-        summary_refs: Papers that were not narrated.
-        hooks: Hook entries keyed by URL, each ``{"hook", "focus_tags"}``.
-        scores: Optional URL -> score map used to rank the "also worth a
-            glance" papers.
 
     Returns:
         The preview text, or ``""`` when no deep-dive paper has a card.
     """
     cards = cards or {}
-    hooks = hooks or {}
-    scores = scores or {}
 
     carded = [p for p in deep_dive if p.url in cards]
     if not carded:
@@ -107,22 +97,6 @@ def build_triage_preview(
         if hook:
             entry += f" {hook}"
         lines.append(entry)
-
-    # Highest-scoring non-narrated papers that carry at least one focus tag.
-    others = [
-        ref
-        for ref in summary_refs
-        if hooks.get(ref.url, {}).get("hook") and hooks[ref.url].get("focus_tags")
-    ]
-    others.sort(key=lambda ref: scores.get(ref.url, 0.0), reverse=True)
-    others = others[:MAX_OTHER_PAPERS]
-    if others:
-        lines.append("")
-        lines.append("Also worth a glance, not narrated today.")
-        for ref in others:
-            lines.append(
-                f"{ref.title.strip().rstrip('.')}. {hooks[ref.url]['hook'].strip()}"
-            )
 
     lines.append("")
     lines.append("Open Research Triage, pick one to learn, skip the rest.")
