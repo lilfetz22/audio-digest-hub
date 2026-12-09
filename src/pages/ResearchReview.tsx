@@ -14,12 +14,14 @@ import OtherPaperRow from '@/components/triage/OtherPaperRow';
 import LearnSession from '@/components/triage/LearnSession';
 import LaterQueue from '@/components/triage/LaterQueue';
 import ThemesPanel from '@/components/triage/ThemesPanel';
+import { ALL_FOCUS_TAGS, tagClass, tagLabel } from '@/components/triage/focusTags';
 import {
   fetchLaterQueue,
   fetchLearned,
   fetchThemes,
   fetchTriage,
   fetchTriageByIds,
+  paperTags,
   setStatusById,
   upsertTriage,
 } from '@/components/triage/triageApi';
@@ -48,6 +50,7 @@ const ResearchReview = () => {
   const [learned, setLearned] = useState<TriageRow[]>([]);
   const [queueLoading, setQueueLoading] = useState(true);
   const [themeRefresh, setThemeRefresh] = useState(0);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [learnRow, setLearnRow] = useState<TriageRow | null>(null);
   // Set only when the open paper belongs to a day other than the selected one.
   const [learnPaper, setLearnPaper] = useState<Paper | undefined>(undefined);
@@ -286,6 +289,10 @@ const ResearchReview = () => {
 
   const summaryPapers = papers.filter(p => p.tier === 'summary');
   const deepDivePapers = papers.filter(p => p.tier === 'deep_dive');
+  const hasTaggedSummary = summaryPapers.some(p => paperTags(p).length > 0);
+  const filteredSummary = tagFilter
+    ? summaryPapers.filter(p => paperTags(p).includes(tagFilter))
+    : summaryPapers;
 
   // Progress counts the featured papers; fall back to all papers when a day has none.
   const progressSet = deepDivePapers.length > 0 ? deepDivePapers : papers;
@@ -392,10 +399,32 @@ const ResearchReview = () => {
               {summaryPapers.length > 0 && (
                 <section>
                   <h2 className="text-lg font-semibold text-gray-800 mb-3">
-                    Other Papers ({summaryPapers.length})
+                    Other Papers ({filteredSummary.length}
+                    {tagFilter ? ` of ${summaryPapers.length}` : ''})
                   </h2>
+                  {hasTaggedSummary && (
+                    <div className="flex flex-wrap gap-1.5 mb-3">
+                      <Badge
+                        variant={tagFilter === null ? 'default' : 'outline'}
+                        className="cursor-pointer"
+                        onClick={() => setTagFilter(null)}
+                      >
+                        All
+                      </Badge>
+                      {ALL_FOCUS_TAGS.map((t) => (
+                        <Badge
+                          key={t}
+                          variant="outline"
+                          className={`cursor-pointer ${tagFilter === t ? `${tagClass(t)} ring-2 ring-offset-1 ring-gray-400` : ''}`}
+                          onClick={() => setTagFilter(tagFilter === t ? null : t)}
+                        >
+                          {tagLabel(t)}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {summaryPapers.map((paper) => (
+                    {filteredSummary.map((paper) => (
                       <OtherPaperRow
                         key={paper.url}
                         paper={paper}
