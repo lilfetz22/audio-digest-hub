@@ -31,7 +31,7 @@ on:
 jobs:
   build-digest:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 240
     permissions:
       contents: write # needed to commit seen_papers.csv back to the repo
 
@@ -127,13 +127,15 @@ jobs:
       # 6. Run the pipeline
       # -----------------------------------------------------------------------
       - name: Run pipeline
-        # Successful runs have taken up to ~155 min. The step limit must be able
-        # to fire before the job's 200-min limit: setup steps before this one
-        # (checkout, apt, pip install of torch) eat into the job budget, and
-        # the always() steps (token persist, log upload) need time after it.
-        # A hang then fails this step instead of cancelling the whole job
-        # with no logs for the stuck part.
-        timeout-minutes: 170
+        id: run-pipeline
+        # Research and TTS together took ~170 min on the 2-vCPU runner before
+        # the hook pass was removed and research calls were made concurrent.
+        # The step limit must fire before the job's 240-min limit: setup steps
+        # before this one eat into the job budget, and the always() steps
+        # (research persist, token persist, log upload) need time after it.
+        # Research output is committed as soon as it exists (see "Persist
+        # research state"), so a timeout here no longer throws it away.
+        timeout-minutes: 225
         run: |
           if [ "${{ github.event.inputs.skip_cleanup }}" = "true" ]; then
             python pipeline.py --skip-cleanup
@@ -149,16 +151,53 @@ jobs:
           TTS_MAX_WORKERS: "2"
 
       # -----------------------------------------------------------------------
-      # 7. Commit updated seen_papers.csv so dedup state persists across runs
-      #    without consuming any Actions cache storage.
+      # 7. Persist research state in git. Runs even if the pipeline failed or
+      #    timed out, so finished research survives a failed run:
+      #    - Pipeline succeeded: the digests were folded into the audiobook, so
+      #      any committed digests are removed again. Only seen_papers.csv (dedup
+      #      state) stays committed.
+      #    - Pipeline failed after research finished: the day's digest is
+      #      committed as pending. A rerun finds it in the checkout, skips
+      #      research and goes straight to audio. seen_papers.csv is committed
+      #      with it so dedup stays consistent. If no digest was produced,
+      #      nothing is committed and dedup state is left as it was.
+      #    Files are committed, not stored in the Actions cache, so nothing
+      #    counts against cache storage.
       #    [skip ci] prevents this commit from re-triggering the workflow.
       # -----------------------------------------------------------------------
-      - name: Commit updated seen_papers.csv
+      - name: Persist research state
+        if: always()
+        shell: bash
+        env:
+          PIPELINE_OUTCOME: ${{ steps.run-pipeline.outcome }}
         run: |
+          set -euo pipefail
+          shopt -s nullglob
+          digest_glob="src/audiobooks/raw_content/research_digest_*.txt"
+          state="src/audiobooks/research_papers/seen_papers.csv"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add src/audiobooks/research_papers/seen_papers.csv
-          git diff --cached --quiet || git commit -m "chore: update seen_papers.csv [skip ci]"
+
+          if [ "$PIPELINE_OUTCOME" = "success" ]; then
+            git ls-files -z -- "$digest_glob" | xargs -0 -r git rm -q --
+            git add -- "$state"
+            message="chore: update seen_papers.csv [skip ci]"
+          else
+            digests=($digest_glob)
+            if [ ${#digests[@]} -eq 0 ]; then
+              echo "No research digest produced; nothing to persist."
+              exit 0
+            fi
+            echo "Pipeline outcome: $PIPELINE_OUTCOME. Keeping ${#digests[@]} pending digest(s)."
+            git add -- "${digests[@]}" "$state"
+            message="chore: persist pending research digest [skip ci]"
+          fi
+
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git commit -m "$message"
           git push
 
       # -----------------------------------------------------------------------
