@@ -1,5 +1,6 @@
 """Tests for rate_limiter.py — RateLimiter."""
 
+import threading
 import time
 from unittest.mock import patch
 
@@ -77,3 +78,37 @@ class TestRecord:
         limiter.record(10)
         assert len(limiter._request_timestamps) == 2
         assert sum(c for _, c in limiter._token_usage) == 20
+
+
+class TestConcurrentUse:
+    def test_waiting_thread_does_not_hold_the_lock(self):
+        """A thread sleeping for a free slot must not block other threads."""
+        limiter = RateLimiter(max_requests_per_minute=1)
+        now = time.time()
+        limiter._request_timestamps = [now - 10]
+        other_finished = threading.Event()
+
+        def fake_sleep(seconds):
+            # Still "waiting" for the slot: another thread must be able to
+            # record usage right now, while this sleep is in progress.
+            worker = threading.Thread(target=lambda: (limiter.record(5), other_finished.set()))
+            worker.start()
+            worker.join(timeout=2)
+            # The slot frees up once the sleep ends, so the next pass proceeds.
+            limiter._request_timestamps = []
+
+        with patch("research_papers.rate_limiter.time.sleep", side_effect=fake_sleep):
+            limiter.wait(10)
+
+        assert other_finished.is_set()
+
+    def test_concurrent_waiters_never_overshoot_request_limit(self):
+        limiter = RateLimiter(max_requests_per_minute=5)
+
+        threads = [threading.Thread(target=limiter.wait, args=(1,)) for _ in range(5)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5)
+
+        assert len(limiter._request_timestamps) == 5
