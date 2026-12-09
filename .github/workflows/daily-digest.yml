@@ -149,6 +149,10 @@ jobs:
           # comment above); cap parallel TTS workers so peak memory doesn't
           # roughly double and risk an OOM kill of the worker pool.
           TTS_MAX_WORKERS: "2"
+          # Concurrent LLM calls for transcripts and triage cards. OpenRouter
+          # documents no concurrency cap for free models, so tune this here
+          # rather than in code if the free tier starts pushing back.
+          LLM_MAX_WORKERS: "4"
 
       # -----------------------------------------------------------------------
       # 7. Persist research state in git. Runs even if the pipeline failed or
@@ -158,9 +162,13 @@ jobs:
       #      state) stays committed.
       #    - Pipeline failed after research finished: the day's digest is
       #      committed as pending. A rerun finds it in the checkout, skips
-      #      research and goes straight to audio. seen_papers.csv is committed
-      #      with it so dedup stays consistent. If no digest was produced,
-      #      nothing is committed and dedup state is left as it was.
+      #      research for that day and goes straight to audio. seen_papers.csv
+      #      is deliberately NOT committed on this path: dedup records a day's
+      #      papers before its digest exists, so committing it could mark a
+      #      day with no digest as "already seen" and lose those papers. If no
+      #      digest was produced, nothing is committed.
+      #    The push is retried after a rebase, because a run this long can
+      #    finish after other commits have landed on the branch.
       #    Files are committed, not stored in the Actions cache, so nothing
       #    counts against cache storage.
       #    [skip ci] prevents this commit from re-triggering the workflow.
@@ -189,7 +197,7 @@ jobs:
               exit 0
             fi
             echo "Pipeline outcome: $PIPELINE_OUTCOME. Keeping ${#digests[@]} pending digest(s)."
-            git add -- "${digests[@]}" "$state"
+            git add -- "${digests[@]}"
             message="chore: persist pending research digest [skip ci]"
           fi
 
@@ -198,7 +206,18 @@ jobs:
             exit 0
           fi
           git commit -m "$message"
-          git push
+
+          # The run is long; the branch may have moved. Rebase our one commit
+          # on top and retry rather than losing the pending digest.
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push; then
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; retrying..."
+            sleep $((attempt * 5))
+          done
+          echo "::error::Could not push research state after 3 attempts"
+          exit 1
 
       # -----------------------------------------------------------------------
       # 8. Write the refreshed OAuth token back to GitHub Secrets so the next
