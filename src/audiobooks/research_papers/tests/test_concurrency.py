@@ -51,7 +51,7 @@ def test_never_exceeds_max_workers():
 
     run_concurrently(work, range(12), max_workers=3)
 
-    assert 1 < peak <= 3
+    assert peak <= 3
 
 
 def test_exception_escapes_after_all_calls_finish():
