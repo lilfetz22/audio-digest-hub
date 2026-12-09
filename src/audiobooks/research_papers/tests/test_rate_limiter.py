@@ -103,12 +103,25 @@ class TestConcurrentUse:
         assert other_finished.is_set()
 
     def test_concurrent_waiters_never_overshoot_request_limit(self):
-        limiter = RateLimiter(max_requests_per_minute=5)
+        limiter = RateLimiter(max_requests_per_minute=3)
+        peak = 0
+        peak_lock = threading.Lock()
 
-        threads = [threading.Thread(target=limiter.wait, args=(1,)) for _ in range(5)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(timeout=5)
+        def fake_sleep(_):
+            # The window ages out while a thread waits for a slot.
+            limiter._request_timestamps.clear()
 
-        assert len(limiter._request_timestamps) == 5
+        def worker():
+            nonlocal peak
+            limiter.wait(1)
+            with peak_lock:
+                peak = max(peak, len(limiter._request_timestamps))
+
+        with patch("research_papers.rate_limiter.time.sleep", side_effect=fake_sleep):
+            threads = [threading.Thread(target=worker) for _ in range(12)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(timeout=5)
+
+        assert peak <= 3
