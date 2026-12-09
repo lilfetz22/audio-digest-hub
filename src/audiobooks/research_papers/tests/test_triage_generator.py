@@ -1,13 +1,14 @@
 """Tests for triage_generator.py — OpenRouterTriageGenerator. No real API calls."""
 
 import json
+import threading
 from unittest.mock import MagicMock
 
 import pytest
 
 from research_papers.models import FOCUS_TAGS, PaperContent, PaperReference
 from research_papers.rate_limiter import RateLimiter
-from research_papers.triage_generator import HOOK_BATCH_SIZE, OpenRouterTriageGenerator
+from research_papers.triage_generator import OpenRouterTriageGenerator
 
 
 def _card(**overrides):
@@ -39,14 +40,6 @@ def _paper(i=0):
     )
 
 
-def _ref(i):
-    return PaperReference(
-        url=f"https://arxiv.org/abs/2604.{i:05d}",
-        title=f"Ref {i}",
-        abstract=f"Ref abstract {i}",
-        source="arxiv",
-    )
-
 
 @pytest.fixture
 def limiter():
@@ -55,7 +48,8 @@ def limiter():
 
 @pytest.fixture
 def gen(limiter):
-    return OpenRouterTriageGenerator(llm_client=MagicMock(), rate_limiter=limiter)
+    # One worker keeps side_effect sequences in call order; concurrency has its own tests.
+    return OpenRouterTriageGenerator(llm_client=MagicMock(), rate_limiter=limiter, max_workers=1)
 
 
 class TestGenerateCards:
@@ -149,93 +143,43 @@ class TestGenerateCards:
         assert limiter.record.call_args[0][0] > 0
 
 
-class TestGenerateHooks:
-    def test_valid_json_maps_by_url(self, gen):
-        refs = [_ref(0), _ref(1)]
-        gen._llm_client.generate.return_value = json.dumps(
-            [
-                {"i": 0, "hook": "First.", "focus_tags": ["cv_vlm_ocr"]},
-                {"i": 1, "hook": "Second.", "focus_tags": []},
-            ]
-        )
-
-        hooks = gen.generate_hooks(refs)
-
-        assert hooks[refs[0].url] == {"hook": "First.", "focus_tags": ["cv_vlm_ocr"]}
-        assert hooks[refs[1].url] == {"hook": "Second.", "focus_tags": []}
-
-    def test_fenced_json(self, gen):
-        refs = [_ref(0)]
-        gen._llm_client.generate.return_value = (
-            "```\n" + json.dumps([{"i": 0, "hook": "H.", "focus_tags": []}]) + "\n```"
-        )
-        assert refs[0].url in gen.generate_hooks(refs)
-
-    def test_unknown_tags_and_bad_entries_dropped(self, gen):
-        refs = [_ref(0), _ref(1)]
-        gen._llm_client.generate.return_value = json.dumps(
-            [
-                {"i": 0, "hook": "OK.", "focus_tags": ["nope", "supply_chain_ai"]},
-                {"i": 99, "hook": "Out of range.", "focus_tags": []},
-                {"i": 1, "focus_tags": []},  # no hook
-                "garbage",
-            ]
-        )
-
-        hooks = gen.generate_hooks(refs)
-
-        assert hooks == {refs[0].url: {"hook": "OK.", "focus_tags": ["supply_chain_ai"]}}
-
-    def test_malformed_json_is_non_fatal(self, gen):
-        gen._llm_client.generate.return_value = "not json"
-        assert gen.generate_hooks([_ref(0)]) == {}
-
-    def test_batches_over_40(self, gen, limiter):
-        refs = [_ref(i) for i in range(HOOK_BATCH_SIZE * 2 + 5)]
-
-        def respond(prompt, system_prompt):
-            n = prompt.count("] Title:")
-            return json.dumps(
-                [{"i": i, "hook": f"h{i}", "focus_tags": []} for i in range(n)]
-            )
-
-        gen._llm_client.generate.side_effect = respond
-
-        hooks = gen.generate_hooks(refs)
-
-        assert gen._llm_client.generate.call_count == 3
-        assert len(hooks) == len(refs)
-        assert limiter.wait.call_count == 3
-
-    def test_failed_batch_does_not_lose_other_batches(self, gen):
-        refs = [_ref(i) for i in range(HOOK_BATCH_SIZE + 2)]
-        gen._llm_client.generate.side_effect = [
-            RuntimeError("batch 1 down"),
-            json.dumps([{"i": 0, "hook": "h", "focus_tags": []}]),
-        ]
-
-        hooks = gen.generate_hooks(refs)
-
-        assert list(hooks) == [refs[HOOK_BATCH_SIZE].url]
-
-    def test_empty_input_makes_no_calls(self, gen):
-        assert gen.generate_hooks([]) == {}
-        gen._llm_client.generate.assert_not_called()
-
-    def test_hook_progress_is_logged(self, gen, caplog):
-        gen._llm_client.generate.return_value = json.dumps(
-            [{"i": 0, "hook": "hooked", "focus_tags": []}]
-        )
-
-        ref = _ref(0)
-        with caplog.at_level("INFO"):
-            hooks = gen.generate_hooks([ref])
-
-        assert hooks == {ref.url: {"hook": "hooked", "focus_tags": []}}
-        assert "Triage hooks 1-1 of 1: requesting" in caplog.text
-        assert "Triage hooks 1-1 of 1: done (1 parsed)" in caplog.text
-
-
 def test_creates_own_limiter_when_none_given():
     g = OpenRouterTriageGenerator(llm_client=MagicMock())
     assert isinstance(g._rate_limiter, RateLimiter)
+
+
+class TestConcurrentCards:
+    def test_calls_overlap_when_workers_allow(self, limiter):
+        # A barrier only opens when both calls are in flight at once. Run
+        # serially, the first call would time out and its card would be lost.
+        gate = threading.Barrier(2, timeout=5)
+        llm = MagicMock()
+
+        def respond(prompt, system_prompt):
+            gate.wait()
+            return json.dumps(_card())
+
+        llm.generate.side_effect = respond
+        g = OpenRouterTriageGenerator(llm_client=llm, rate_limiter=limiter, max_workers=2)
+        papers = [_paper(1), _paper(2)]
+
+        cards = g.generate_cards(papers)
+
+        assert set(cards) == {p.url for p in papers}
+
+    def test_each_card_keeps_its_own_paper_url(self, limiter):
+        llm = MagicMock()
+
+        def respond(prompt, system_prompt):
+            # Echo the paper's title back in the hook so pairing can be checked.
+            title = prompt.split("\n", 1)[0].removeprefix("Title: ")
+            return json.dumps(_card(hook=f"hook for {title}"))
+
+        llm.generate.side_effect = respond
+        g = OpenRouterTriageGenerator(llm_client=llm, rate_limiter=limiter, max_workers=4)
+        papers = [_paper(i) for i in range(8)]
+
+        cards = g.generate_cards(papers)
+
+        for p in papers:
+            assert cards[p.url]["hook"] == f"hook for {p.title}"

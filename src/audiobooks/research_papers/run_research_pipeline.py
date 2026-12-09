@@ -19,6 +19,7 @@ from googleapiclient.discovery import build
 # generate_audiobook.py — this is the same sys.path entry inserted above.
 from date_range import DEFAULT_MAX_BACKFILL_DAYS, resolve_default_dates
 
+from research_papers.concurrency import DEFAULT_LLM_CONCURRENCY
 from research_papers.email_parser import ArxivHFEmailParser
 from research_papers.paper_downloader import PaperContentDownloader
 from research_papers.paper_scorer import EmbeddingPaperScorer
@@ -258,21 +259,32 @@ def main():
         top_n=config["top_n_threshold"],
         interest_profile_path=interest_profile_path,
     )
-    # One client (one connection pool) and one limiter shared by every LLM caller.
+    # One limiter and one client (one connection pool) shared by every LLM
+    # caller. The limiter goes to the client too, so OpenRouter retries count.
+    rate_limiter = RateLimiter()
     llm_client = build_llm_client(
         openrouter_api_key=config["openrouter_api_key"],
         openrouter_model=config["openrouter_model"],
         gemini_api_key=config.get("gemini_api_key"),
         gemini_model=config["gemini_fallback_model"],
+        rate_limiter=rate_limiter,
     )
-    rate_limiter = RateLimiter()
+    llm_workers = DEFAULT_LLM_CONCURRENCY
+    raw = os.environ.get("LLM_MAX_WORKERS")
+    if raw:
+        try:
+            llm_workers = max(1, int(raw))
+        except ValueError:
+            logger.warning(f"Ignoring non-integer LLM_MAX_WORKERS={raw!r}")
     transcript_generator = OpenRouterTranscriptGenerator(
         llm_client=llm_client,
         rate_limiter=rate_limiter,
+        max_workers=llm_workers,
     )
     triage_generator = OpenRouterTriageGenerator(
         llm_client=llm_client,
         rate_limiter=rate_limiter,
+        max_workers=llm_workers,
     )
     feedback_manager = PreferenceProfileManager(
         profile_path=profile_path,

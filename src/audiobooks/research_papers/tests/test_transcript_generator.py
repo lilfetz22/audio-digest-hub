@@ -1,5 +1,7 @@
 """Tests for transcript_generator.py — OpenRouterTranscriptGenerator."""
 
+import threading
+
 import pytest
 import time
 from unittest.mock import patch, MagicMock
@@ -9,7 +11,8 @@ from research_papers.models import PaperContent
 
 @pytest.fixture
 def generator():
-    return OpenRouterTranscriptGenerator(llm_client=MagicMock())
+    # One worker keeps side_effect sequences in call order; see TestConcurrentTranscripts.
+    return OpenRouterTranscriptGenerator(llm_client=MagicMock(), max_workers=1)
 
 
 @pytest.fixture
@@ -207,3 +210,58 @@ class TestOutputFormatting:
         assert not result.startswith("{")
         assert not result.startswith("[")
         assert "```" not in result
+
+
+class TestConcurrentTranscripts:
+    def test_calls_overlap_when_workers_allow(self, deep_dive_papers):
+        # Both calls must be in flight together, or the barrier times out and
+        # that paper is skipped.
+        gate = threading.Barrier(2, timeout=5)
+        llm = MagicMock()
+
+        def respond(prompt, system_prompt):
+            gate.wait()
+            return "Transcript for " + prompt.split("\n", 1)[0]
+
+        llm.generate.side_effect = respond
+        g = OpenRouterTranscriptGenerator(llm_client=llm, max_workers=2)
+
+        result = g.generate(deep_dive_papers, "2026-03-14")
+
+        for paper in deep_dive_papers:
+            assert f"<!-- WIKI_SOURCE_URL: {paper.url} -->" in result
+
+    def test_output_keeps_input_order_and_markers_aligned(self, deep_dive_papers):
+        llm = MagicMock()
+
+        def respond(prompt, system_prompt):
+            # Finish the second paper first, so completion order differs.
+            if "Foundation Model for Code" in prompt:
+                time.sleep(0.2)
+            return "Text for " + ("A" if "Agent-Based" in prompt else "B") + "."
+
+        llm.generate.side_effect = respond
+        g = OpenRouterTranscriptGenerator(llm_client=llm, max_workers=2)
+
+        result = g.generate(deep_dive_papers, "2026-03-14")
+
+        first = f"<!-- WIKI_SOURCE_URL: {deep_dive_papers[0].url} -->\nText for A."
+        second = f"<!-- WIKI_SOURCE_URL: {deep_dive_papers[1].url} -->\nText for B."
+        assert result == first + "\n\n" + second
+
+    def test_failure_under_concurrency_skips_only_that_paper(self, deep_dive_papers):
+        llm = MagicMock()
+
+        def respond(prompt, system_prompt):
+            if "Foundation Model for Code" in prompt:
+                raise Exception("API error")
+            return "Survivor."
+
+        llm.generate.side_effect = respond
+        g = OpenRouterTranscriptGenerator(llm_client=llm, max_workers=2)
+
+        result = g.generate(deep_dive_papers, "2026-03-14")
+
+        assert result == (
+            f"<!-- WIKI_SOURCE_URL: {deep_dive_papers[0].url} -->\nSurvivor."
+        )

@@ -299,6 +299,8 @@ def test_main_shares_one_client_and_rate_limiter(mocker, monkeypatch):
 
     assert rrp.build_llm_client.call_count == 1
     llm = rrp.build_llm_client.return_value
+    # Retries must be charged to the same limiter the generators use.
+    assert rrp.build_llm_client.call_args.kwargs["rate_limiter"] is limiter
     assert rrp.OpenRouterTranscriptGenerator.call_args.kwargs["llm_client"] is llm
     assert rrp.OpenRouterTriageGenerator.call_args.kwargs["llm_client"] is llm
     assert rrp.PreferenceProfileManager.call_args.kwargs["llm_client"] is llm

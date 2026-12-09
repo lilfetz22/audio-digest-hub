@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 
+from unittest.mock import MagicMock
+
 import httpx
 import pytest
 
@@ -262,3 +264,75 @@ def test_payload_without_system_and_with_response_format(monkeypatch, slept):
     payload = client.post_calls[0][1]["json"]
     assert payload["messages"] == [{"role": "user", "content": "user text"}]
     assert payload["response_format"] == fmt
+
+
+# --- before_retry: shared-limiter accounting ---------------------------------
+
+
+def _client_with_hook(monkeypatch, outcomes, before_retry):
+    client = OpenRouterClient(api_key="k", model="m", before_retry=before_retry)
+    queue = list(outcomes)
+
+    def fake_post(*args, **kwargs):
+        item = queue.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    monkeypatch.setattr(client._http_client, "post", fake_post)
+    return client
+
+
+def test_before_retry_not_called_when_first_attempt_succeeds(monkeypatch, slept):
+    hook = MagicMock()
+    client = _client_with_hook(
+        monkeypatch, [_FakeResponse(200, {}, text="ok")], hook
+    )
+    assert client.generate("hi") == "ok"
+    hook.assert_not_called()
+
+
+def test_before_retry_called_once_per_retry_not_for_first_attempt(monkeypatch, slept):
+    hook = MagicMock()
+    client = _client_with_hook(
+        monkeypatch,
+        [_FakeResponse(503), _FakeResponse(429), _FakeResponse(200, {}, text="ok")],
+        hook,
+    )
+    assert client.generate("hi") == "ok"
+    assert hook.call_count == 2
+
+
+def test_before_retry_runs_before_the_retried_request(monkeypatch, slept):
+    order = []
+    client = _client_with_hook(
+        monkeypatch,
+        [_FakeResponse(503), _FakeResponse(200, {}, text="ok")],
+        lambda: order.append("hook"),
+    )
+    original = client._http_client.post
+
+    def recording_post(*args, **kwargs):
+        order.append("request")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(client._http_client, "post", recording_post)
+    client.generate("hi")
+    assert order == ["request", "hook", "request"]
+
+
+def test_before_retry_counts_every_attempt_when_all_fail(monkeypatch, slept):
+    hook = MagicMock()
+    client = _client_with_hook(
+        monkeypatch, [_FakeResponse(429)] * MAX_ATTEMPTS, hook
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        client.generate("hi")
+    assert hook.call_count == MAX_ATTEMPTS - 1
+
+
+def test_before_retry_is_optional(monkeypatch, slept):
+    client = _client_with_hook(
+        monkeypatch, [_FakeResponse(503), _FakeResponse(200, {}, text="ok")], None
+    )
+    assert client.generate("hi") == "ok"

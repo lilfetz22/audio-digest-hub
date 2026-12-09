@@ -1,12 +1,13 @@
-"""Triage card and hook generator using OpenRouter (non-fatal, JSON output)."""
+"""Triage card generator using OpenRouter (non-fatal, JSON output)."""
 
 import json
 import logging
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from .concurrency import DEFAULT_LLM_CONCURRENCY, run_concurrently
 from .interfaces import LLMClient, TriageGenerator
-from .models import FOCUS_TAGS, PaperContent, PaperReference
+from .models import FOCUS_TAGS, PaperContent
 from .rate_limiter import CHARS_PER_TOKEN, RateLimiter
 
 logger = logging.getLogger(__name__)
@@ -15,10 +16,6 @@ PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 # Max characters of paper full text sent to the card prompt.
 MAX_FULL_TEXT_CHARS = 60_000
-# Number of abstracts sent per hook call.
-HOOK_BATCH_SIZE = 40
-# Max characters of each abstract in a hook batch (keeps batches small).
-MAX_HOOK_ABSTRACT_CHARS = 1_500
 
 CARD_STRING_KEYS = (
     "hook",
@@ -54,7 +51,7 @@ def _clean_tags(raw) -> List[str]:
 
 
 class OpenRouterTriageGenerator(TriageGenerator):
-    """Generates triage cards (deep-dive) and one-line hooks (other papers).
+    """Generates a triage card (with hook and focus tags) per deep-dive paper.
 
     Every failure is logged and swallowed: a paper that cannot be processed is
     simply left out of the returned dict and never raises into the pipeline.
@@ -64,11 +61,13 @@ class OpenRouterTriageGenerator(TriageGenerator):
         self,
         llm_client: LLMClient,
         rate_limiter: RateLimiter | None = None,
+        max_workers: int = DEFAULT_LLM_CONCURRENCY,
     ):
         self._llm_client = llm_client
         # Shared with the transcript generator so combined traffic stays under
         # the free-model limits.
         self._rate_limiter = rate_limiter or RateLimiter()
+        self._max_workers = max_workers
 
     # ------------------------------------------------------------------ cards
 
@@ -84,20 +83,29 @@ class OpenRouterTriageGenerator(TriageGenerator):
             logger.warning(f"Could not load triage card prompt: {e}")
             return cards
 
-        for i, paper in enumerate(deep_dive):
+        total = len(deep_dive)
+
+        def build(item: tuple[int, PaperContent]) -> tuple[str, dict] | None:
+            i, paper = item
             try:
                 prompt = self._build_card_prompt(paper)
                 raw = self._call(prompt, system_prompt)
                 card = self._parse_card(raw)
                 if card is None:
                     logger.warning(f"Triage card invalid for {paper.url}; skipping")
-                    continue
-                cards[paper.url] = card
-                logger.info(
-                    f"Triage card {i + 1}/{len(deep_dive)} done: {paper.title}"
-                )
+                    return None
+                logger.info(f"Triage card {i + 1}/{total} done: {paper.title}")
+                return paper.url, card
             except Exception as e:
                 logger.warning(f"Triage card failed for {paper.url}: {e}")
+                return None
+
+        for result in run_concurrently(
+            build, list(enumerate(deep_dive)), self._max_workers
+        ):
+            if result is not None:
+                url, card = result
+                cards[url] = card
         return cards
 
     def _build_card_prompt(self, paper: PaperContent) -> str:
@@ -144,72 +152,6 @@ class OpenRouterTriageGenerator(TriageGenerator):
 
         card["focus_tags"] = _clean_tags(data.get("focus_tags"))
         return card
-
-    # ------------------------------------------------------------------ hooks
-
-    def generate_hooks(self, papers: List[PaperReference]) -> Dict[str, dict]:
-        """Generate a hook and focus tags per paper, batched, keyed by URL."""
-        hooks: Dict[str, dict] = {}
-        if not papers:
-            return hooks
-
-        try:
-            system_prompt = self._load_prompt("triage_hook_system.txt")
-        except Exception as e:
-            logger.warning(f"Could not load triage hook prompt: {e}")
-            return hooks
-
-        for start in range(0, len(papers), HOOK_BATCH_SIZE):
-            batch = papers[start : start + HOOK_BATCH_SIZE]
-            span = f"{start + 1}-{start + len(batch)} of {len(papers)}"
-            logger.info(f"Triage hooks {span}: requesting")
-            try:
-                prompt = self._build_hook_prompt(batch)
-                raw = self._call(prompt, system_prompt)
-                parsed = self._parse_hooks(raw, batch)
-                hooks.update(parsed)
-                logger.info(f"Triage hooks {span}: done ({len(parsed)} parsed)")
-            except Exception as e:
-                logger.warning(f"Triage hook batch starting at {start} failed: {e}")
-        logger.info(f"Generated hooks for {len(hooks)}/{len(papers)} papers")
-        return hooks
-
-    def _build_hook_prompt(self, batch: List[PaperReference]) -> str:
-        parts = []
-        for i, paper in enumerate(batch):
-            abstract = (paper.abstract or "")[:MAX_HOOK_ABSTRACT_CHARS]
-            parts.append(f"[{i}] Title: {paper.title}\nAbstract: {abstract}\n")
-        return "\n".join(parts)
-
-    def _parse_hooks(self, raw: str, batch: List[PaperReference]) -> Dict[str, dict]:
-        try:
-            data = json.loads(_strip_fences(raw))
-        except (ValueError, TypeError) as e:
-            logger.warning(f"Triage hooks are not valid JSON: {e}")
-            return {}
-        if not isinstance(data, list):
-            logger.warning("Triage hooks response is not a JSON array")
-            return {}
-
-        result: Dict[str, dict] = {}
-        for entry in data:
-            if not isinstance(entry, dict):
-                continue
-            idx = entry.get("i")
-            hook = entry.get("hook")
-            if (
-                isinstance(idx, bool)
-                or not isinstance(idx, int)
-                or not 0 <= idx < len(batch)
-                or not isinstance(hook, str)
-                or not hook.strip()
-            ):
-                continue
-            result[batch[idx].url] = {
-                "hook": hook.strip(),
-                "focus_tags": _clean_tags(entry.get("focus_tags")),
-            }
-        return result
 
     # ----------------------------------------------------------------- shared
 

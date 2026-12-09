@@ -289,6 +289,7 @@ const ResearchReview = () => {
 
   const summaryPapers = papers.filter(p => p.tier === 'summary');
   const deepDivePapers = papers.filter(p => p.tier === 'deep_dive');
+  const hasTaggedSummary = summaryPapers.some(p => paperTags(p).length > 0);
   const filteredSummary = tagFilter
     ? summaryPapers.filter(p => paperTags(p).includes(tagFilter))
     : summaryPapers;
@@ -401,25 +402,27 @@ const ResearchReview = () => {
                     Other Papers ({filteredSummary.length}
                     {tagFilter ? ` of ${summaryPapers.length}` : ''})
                   </h2>
-                  <div className="flex flex-wrap gap-1.5 mb-3">
-                    <Badge
-                      variant={tagFilter === null ? 'default' : 'outline'}
-                      className="cursor-pointer"
-                      onClick={() => setTagFilter(null)}
-                    >
-                      All
-                    </Badge>
-                    {ALL_FOCUS_TAGS.map((t) => (
+                  {hasTaggedSummary && (
+                    <div className="flex flex-wrap gap-1.5 mb-3">
                       <Badge
-                        key={t}
-                        variant="outline"
-                        className={`cursor-pointer ${tagFilter === t ? `${tagClass(t)} ring-2 ring-offset-1 ring-gray-400` : ''}`}
-                        onClick={() => setTagFilter(tagFilter === t ? null : t)}
+                        variant={tagFilter === null ? 'default' : 'outline'}
+                        className="cursor-pointer"
+                        onClick={() => setTagFilter(null)}
                       >
-                        {tagLabel(t)}
+                        All
                       </Badge>
-                    ))}
-                  </div>
+                      {ALL_FOCUS_TAGS.map((t) => (
+                        <Badge
+                          key={t}
+                          variant="outline"
+                          className={`cursor-pointer ${tagFilter === t ? `${tagClass(t)} ring-2 ring-offset-1 ring-gray-400` : ''}`}
+                          onClick={() => setTagFilter(tagFilter === t ? null : t)}
+                        >
+                          {tagLabel(t)}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {filteredSummary.map((paper) => (
                       <OtherPaperRow

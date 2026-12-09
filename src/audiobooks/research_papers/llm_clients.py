@@ -25,6 +25,7 @@ from .openrouter_client import (
     OpenRouterClient,
     jittered,
 )
+from .rate_limiter import RateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -163,9 +164,21 @@ def build_llm_client(
     openrouter_model: str,
     gemini_api_key: str | None = None,
     gemini_model: str = GEMINI_FALLBACK_MODEL,
+    rate_limiter: RateLimiter | None = None,
 ) -> FallbackLLMClient:
-    """Build the shared client: OpenRouter, plus Gemini when a key is configured."""
-    primary = OpenRouterClient(api_key=openrouter_api_key, model=openrouter_model)
+    """Build the shared client: OpenRouter, plus Gemini when a key is configured.
+
+    When a ``rate_limiter`` is given, every OpenRouter retry is charged to it,
+    so the requests really sent to OpenRouter count against the free-tier
+    limit, not just the logical calls. Gemini has its own quota and is not
+    charged.
+    """
+    before_retry = (lambda: rate_limiter.wait(0)) if rate_limiter else None
+    primary = OpenRouterClient(
+        api_key=openrouter_api_key,
+        model=openrouter_model,
+        before_retry=before_retry,
+    )
     fallback = (
         GeminiFallbackClient(api_key=gemini_api_key, model=gemini_model)
         if gemini_api_key

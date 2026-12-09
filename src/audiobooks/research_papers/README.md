@@ -188,7 +188,7 @@ Scores **every paper from both sources together** (arXiv and HuggingFace) by cos
 **File:** [transcript_generator.py](transcript_generator.py)
 **Class:** `OpenRouterTranscriptGenerator` (implements `TranscriptGenerator`)
 
-Generates the final podcast transcript using sequential OpenRouter calls (through the shared `OpenRouterClient`) with rate limiting:
+Generates the final podcast transcript using OpenRouter calls (through the shared `OpenRouterClient`), up to `DEFAULT_LLM_CONCURRENCY` (4) at a time via [concurrency.py](concurrency.py), all under the shared rate limiter. Results are reassembled in input order, so each section keeps its own URL marker:
 
 **Deep-dive papers** — each paper gets its **own individual LLM call** with the full paper text, producing a thorough standalone narration segment. Each section is prefixed with a machine-readable HTML comment:
 
@@ -212,7 +212,6 @@ This marker lets the wiki ingestion engine reliably associate the original paper
 Produces the data behind the Research Triage page, always through the shared `OpenRouterClient`. Every failure is logged and non-fatal: a paper that fails simply has no card/hook, and triage errors never block the transcript or the Supabase push.
 
 - `generate_cards(deep_dive)` — one call per deep-dive paper ([prompts/triage_card_system.txt](prompts/triage_card_system.txt)). Returns `{url: card}` where a card is `{"hook", "focus_tags", "problem", "mechanism", "tradeoffs": {"latency_cost", "failure_modes", "data_requirements"}, "so_what", "exec_takeaway", "hype_check"}`.
-- `generate_hooks(papers)` — batched, 40 abstracts per call ([prompts/triage_hook_system.txt](prompts/triage_hook_system.txt)). Returns `{url: {"hook", "focus_tags"}}`.
 - `focus_tags` are restricted to `models.FOCUS_TAGS` (`agentic_engineering`, `llm_vlm_evaluation`, `supply_chain_ai`, `cv_vlm_ocr`); unknown tags are dropped. Responses are parsed defensively (code fences stripped, required keys validated).
 
 ### LLM Clients (OpenRouter first, Gemini fallback)
@@ -220,7 +219,7 @@ Produces the data behind the Research Triage page, always through the shared `Op
 **Files:** [openrouter_client.py](openrouter_client.py) (primary), [llm_clients.py](llm_clients.py) (Gemini fallback + wrapper)
 **Interface:** anything with `generate(user_prompt, system_prompt=None, response_format=None)` (`interfaces.LLMClient`)
 
-Every LLM call in the pipeline (transcripts, triage cards, triage hooks, preference-profile interest extraction, and wiki ingestion when `--llm-wiki` is used) goes through one shared object built by `llm_clients.build_llm_client`. `run_research_pipeline.py` builds **one** client and **one** `RateLimiter` and injects the client into `OpenRouterTranscriptGenerator`, `OpenRouterTriageGenerator` and `PreferenceProfileManager(llm_client=...)`, and the limiter into the two generators only (preference extraction is one call per run and is not rate-limited). The primary model is `OPENROUTER_MODEL` from config.
+Every LLM call in the pipeline (transcripts, triage cards, preference-profile interest extraction, and wiki ingestion when `--llm-wiki` is used) goes through one shared object built by `llm_clients.build_llm_client`. `run_research_pipeline.py` builds **one** client and **one** `RateLimiter` and injects the client into `OpenRouterTranscriptGenerator`, `OpenRouterTriageGenerator` and `PreferenceProfileManager(llm_client=...)`, and the limiter into the two generators only (preference extraction is one call per run and is not rate-limited). The primary model is `OPENROUTER_MODEL` from config.
 
 **Retries:** up to 4 attempts with jittered exponential back-off (5 s base, capped at 60 s) for 429/5xx responses, network errors, 120 s request timeouts, and empty 200 responses (no choices or empty content). A server-supplied `Retry-After` header (delta-seconds or HTTP-date) is honoured, clamped to the same 60 s cap. Non-retryable HTTP errors (e.g. 400/401/404) raise immediately.
 
@@ -409,7 +408,7 @@ Written to `src/audiobooks/raw_content/research_digest_{YYYY-MM-DD}.txt`
 The transcript contains:
 1. **Deep-dive segments** — one per paper, each a thorough narration covering problem, methodology, results, and implications
 2. **Summary section** — grouped by Arxiv category with TTS-friendly headings, listing remaining papers with title and abstract
-3. **Triage preview** — a short `=== TODAY'S TRIAGE ===` recap (deep-dive titles + hooks, focus-tag tally, up to three tagged non-narrated papers), only when triage cards were generated
+3. **Triage preview** — a short `=== TODAY'S TRIAGE ===` recap (deep-dive titles + hooks, focus-tag tally), only when triage cards were generated
 
 ### Supabase Metadata
 
@@ -431,7 +430,7 @@ A JSON payload is POSTed to the `/research-papers` edge function containing:
 }
 ```
 
-Triage adds optional fields, omitted when unavailable: `hook` (string) and `focus_tags` (list) on every paper, and `card` (see Triage Generator) on deep-dive papers only.
+Triage adds optional fields, omitted when unavailable: `card` (see Triage Generator) on deep-dive papers only, plus `hook` and `focus_tags` on those papers, copied from the card.
 
 This feeds the Research Review frontend page where users can browse papers and implicitly provide feedback via clicks.
 
@@ -700,9 +699,10 @@ research_papers/
 ├── paper_downloader.py          # PDF/HTML → full text extraction
 ├── paper_scorer.py              # Embedding relevance scoring
 ├── transcript_generator.py      # OpenRouter podcast narration
-├── triage_generator.py          # OpenRouter triage cards + hooks (non-fatal)
+├── triage_generator.py          # OpenRouter triage cards (non-fatal)
 ├── triage_preview.py            # Deterministic spoken triage recap
 ├── rate_limiter.py              # Shared RPM/TPM sliding-window limiter
+├── concurrency.py               # Bounded thread pool for LLM calls (run_concurrently)
 ├── openrouter_client.py         # OpenRouterClient: primary LLM client (retries, Retry-After, timeouts)
 ├── llm_clients.py               # GeminiFallbackClient + FallbackLLMClient + build_llm_client
 ├── feedback.py                  # Preference profile management + Supabase feedback client

@@ -98,11 +98,16 @@ def post_with_retries(
     payload: dict,
     label: str,
     extract_text: Callable[[dict], str],
+    before_retry: Callable[[], None] | None = None,
 ) -> str:
     """POST ``payload`` and return ``extract_text(response_json)``, retrying.
 
     Retries (up to ``MAX_ATTEMPTS``) on 429/5xx, network errors, timeouts and
     ``EmptyResponseError``. Any other HTTP error raises immediately.
+
+    ``before_retry`` runs ahead of every attempt after the first, once the
+    back-off sleep is over. Callers use it to charge a shared rate limiter for
+    the extra request, which they have already charged for the first attempt.
 
     Raises:
         httpx.HTTPStatusError: a non-retryable HTTP error, or a retryable one
@@ -112,6 +117,8 @@ def post_with_retries(
     """
     for attempt in range(MAX_ATTEMPTS):
         is_last = attempt == MAX_ATTEMPTS - 1
+        if attempt > 0 and before_retry is not None:
+            before_retry()
         try:
             response = http_client.post(url, headers=headers, json=payload)
             if response.status_code in RETRYABLE_STATUS and not is_last:
@@ -156,11 +163,15 @@ class OpenRouterClient:
         api_key: str,
         model: str,
         http_client: httpx.Client | None = None,
+        before_retry: Callable[[], None] | None = None,
     ) -> None:
         if not api_key or not model:
             raise ValueError("OpenRouter API key and model are both required.")
         self.api_key = api_key
         self.model = model
+        # Called before each retry attempt (not the first), so a shared rate
+        # limiter can count the HTTP requests that retries really send.
+        self._before_retry = before_retry
         # One connection pool for all calls; httpx.Client is thread-safe.
         self._http_client = http_client or httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS)
 
@@ -194,6 +205,7 @@ class OpenRouterClient:
             payload=payload,
             label=f"OpenRouter {self.model}",
             extract_text=self._extract_text,
+            before_retry=self._before_retry,
         )
 
     def _extract_text(self, data: dict) -> str:
