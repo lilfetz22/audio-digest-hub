@@ -259,14 +259,16 @@ def main():
         top_n=config["top_n_threshold"],
         interest_profile_path=interest_profile_path,
     )
-    # One client (one connection pool) and one limiter shared by every LLM caller.
+    # One limiter and one client (one connection pool) shared by every LLM
+    # caller. The limiter goes to the client too, so OpenRouter retries count.
+    rate_limiter = RateLimiter()
     llm_client = build_llm_client(
         openrouter_api_key=config["openrouter_api_key"],
         openrouter_model=config["openrouter_model"],
         gemini_api_key=config.get("gemini_api_key"),
         gemini_model=config["gemini_fallback_model"],
+        rate_limiter=rate_limiter,
     )
-    rate_limiter = RateLimiter()
     llm_workers = DEFAULT_LLM_CONCURRENCY
     raw = os.environ.get("LLM_MAX_WORKERS")
     if raw:
