@@ -1,164 +1,4 @@
 date,url,title,source,category
-2026-11-25,https://arxiv.org/abs/2104.04190,Measurement Errors in Semiparametric Generalized Regression Models,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2108.09420,Fast Sketching of Polynomial Kernels of Polynomial Degree,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2306.11697,Treatment Effects in Extreme Regimes,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2411.09514,On importance sampling and independent Metropolis-Hastings with an unbounded weight function,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2504.03464,Spatiotemporal Causal Inference with Spillover and Carryover Effects: Airstrikes and Insurgent Violence in Vietnam and Afghanistan,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2504.14015,Causal pieces: analysing and improving spiking neural networks piece by piece,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2506.05905,Sequential Monte Carlo approximations of Wasserstein--Fisher--Rao gradient flows,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2507.19423,Perfect Clustering in Extremely Sparse Multilayer Networks with Groupwise Subspace Structure,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2510.05197,Efficient Prediction of pass@k Scaling in Large Language Models,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2511.01064,Generalized Guarantees for Variational Inference in the Presence of Even and Elliptical Symmetry,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2601.02656,Statistical Inference for Fuzzy Clustering,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2601.11242,Deriving Complete Constraints in Hidden Variable Models,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2601.21917,On Approximate Computation of Critical Points,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2602.14701,Unbiased Approximate Vector-Jacobian Products for Efficient Backpropagation,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2603.24833,Flexible Matrix Estimation with Side Information,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2604.04360,Generalized win fraction regression for composite survival endpoints,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2605.04932,Jacobian-Velocity Bounds for Deployment Risk Under Covariate Drift,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2605.04999,A Tutorial for Evaluating Cure Model Appropriateness,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2605.20508,Compensator-Based Inference for Signal Detection Under Unknown Background,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2606.27954,"A Unified Heat-Ball Framework for Fokker--Planck Equations: Mean-Value Identities, Exact Sampling, and Error Analysis",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2607.01749,Identifiability Limits of Physics-Informed Inference for Spatial Stochastic Dynamics from Static Snapshots,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2607.20838,A Markov duration model with power-law decay via level-slope matching,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2608.24104,qshap: Fast Shapley Decomposition of $R^2$ for Gradient-Boosted Trees,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2609.06379,Robust and Sparse Group Dynamic Causal Modeling via Student-t Parametric Empirical Bayes and Nonlocal Priors,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2609.13345,Beyond Point Forecasts: A Survey on Probabilistic Forecasting for Time Series and Spatiotemporal Data,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2609.20274,Exponential Smoothing for Time Series of Random Objects,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2610.18658,"BridgeTwist: Twisting Schr\""odinger Bridges for Training-Free Conditional Sampling",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2610.29854,How Do DiTs Denoise? An Aggregator-Predictor View of Attention and MLPs,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31245,Local subspace encoding for spectral prediction: from TabPFN to operator-adaptive calibration,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31246,InletScope: Multiscale pressure-based inlet unstart monitoring under changing sensor configurations,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31400,Bayesian approach to the Student's t-test based on the B-FBST,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31439,Transformers with Signatures: Towards Universal In-Context Learning in Path Space,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31525,SOTS: Signature-based Optimal Transport Selection,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31526,"Diagnosing Epistemic Uncertainty in Neural Operators: Effects of Initialization, Discretization, and Function Sampling",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31539,Agent Evaluation Without Ground Truth: A Null Proportion Perspective,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31540,ExitLUT: Boolean Early Exits for Efficient FPGA-Based Neural Network Inference,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31595,LUCID: Statistically Grounded Self-Correction for LLM Reasoning Evaluation,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31608,Instance-Dependent Bandit Convex Optimization in One Dimension,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31619,What a Forecasting Leaderboard Can Establish: Resolution Reporting for Zero-Shot Time-Series Models,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31620,Bayesian Data Integration and Model Updating in Probabilistic Digital Twins,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31624,Probabilistic index models for hierarchical survival outcomes,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31626,A Kernel Framework for Linear Operator Equations,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31662,Correcting for Differential Nonresponse Using Past Election Data,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31687,Online Statistical Inference for Derivative-Free Constrained Stochastic Optimization,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31696,"Differential Item Functioning: Methodological Advances in Detection, Identification, and Interpretation",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31707,An entropy-adjusted invariant likelihood for incidental parameters,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31726,"Generating health variables for a synthetic population of Santa Catarina, Brazil, via ensemble learning and a calibrated linear program",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31728,Sharp Hellinger Risk of the Multivariate Gaussian NPMLE,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31743,Asymptotic Normality of the Pearson Correlation between Two Weakly Dependent Random Fields,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31898,A General Framework for E-process Stopping Rules in Best-Arm Identification,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31900,A General Framework for Identifying the Joint Potential Outcome Distribution through Support Restrictions,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31914,Meta-Amortized Cognitive Modeling,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31948,DUST: Directional Uncertainty-aware and Scale-invariant Transfer Learning,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31967,The Generalized Volterra Signature,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31972,A Minimax Optimal Leave One Out Bound for Bounded Losses,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.31995,Metric-Dependent Scaling Laws for Sketched Multiclass Softmax Regression,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32018,Structure-Aware Transformers for Hierarchical Authorization in Personal AI Agents,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32026,Aalen-Johansen as an augmented IPCW estimator,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32127,EnSurv: Deep Generative Survival Modeling with Application to Kidney Graft Outcomes,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32158,Nonparametric Change-Point Detection for Modern Data: Representations and Statistical Guarantees,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32182,Asymptotically Efficient Conformal Inference for Individual Treatment Effects under Multivalued Treatments,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32257,"Seldon TFM family: Seldon-Mini, Seldon and Seldon+",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32372,From the ELBO to Maximum Likelihood: Convergence of Variational Autoencoders for Nonlinear Mixed-Effects Modeling,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32391,Latent Class Mixed Model Variational Autoencoders for Scalable Phenotyping of Health Trajectories,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32414,Admissibility of Linear Time Series Models under Cone Constraints,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32415,"Within-task hazards of AI agents: unidentified by time-horizon curves, identified by repeated runs",arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32430,Cross-Order Information-Guided Estimation for Non-Uniform Hypergraphs,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32615,Partial Identification under Imperfect Compliance via Cross-World Correlation Restriction,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32679,Adaptive Multi-kernel Correntropy Kalman Filter: A Variational Bayesian Approach,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32693,Model-Based Clustering of Longitudinal Functional Data with Hidden Semi-Markov Models,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32762,SGD with Large Learning Rates: General Analysis & Improved Rates,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32792,Accuracy of Noise Ceiling Estimators for Brain Scores,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32878,Regression calibration for logistic regression with correlated measurement error and multiple misclassification in covariates,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32888,Generalizing Couple-Randomized Trials Under Limited Overlap and Missing Partner Linkage,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32930,Efficient inferential models and their fiducial connections,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32936,Statistical Process Monitoring of Functional Linear Models,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32945,PHM-ensemble: Scalable and Stable Probabilistic Multiresolution Clustering via Ensemble Density Estimation,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.32947,Online V-Learning with Adaptive Longitudinal Data,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.33036,Towards Realistic Evaluation of Uncertainty Quantification for LLM-Based Recommender Systems,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.33039,Certifying total-variation contamination by betting on trimmed kernel witnesses,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.33064,U-Statistics-Powered LLM Reasoning,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.33069,Pragmatic Deeply Debiased ML,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2611.33094,Bayesian Learning of Spatially Heterogeneous Causal Structure in Spatial Transcriptomics,arxiv,stat
-2026-11-25,https://arxiv.org/abs/2310.14168,Arxiv Paper 2310.14168,arxiv,math
-2026-11-25,https://arxiv.org/abs/2310.16189,Arxiv Paper 2310.16189,arxiv,math
-2026-11-25,https://arxiv.org/abs/2502.08852,Arxiv Paper 2502.08852,arxiv,math
-2026-11-25,https://arxiv.org/abs/2509.01054,Arxiv Paper 2509.01054,arxiv,math
-2026-11-25,https://arxiv.org/abs/2512.20826,Arxiv Paper 2512.20826,arxiv,math
-2026-11-25,https://arxiv.org/abs/2604.00900,Arxiv Paper 2604.00900,arxiv,math
-2026-11-25,https://arxiv.org/abs/2604.15252,Arxiv Paper 2604.15252,arxiv,math
-2026-11-25,https://arxiv.org/abs/2605.07634,Arxiv Paper 2605.07634,arxiv,math
-2026-11-25,https://arxiv.org/abs/2605.30267,Arxiv Paper 2605.30267,arxiv,math
-2026-11-25,https://arxiv.org/abs/2606.07729,Arxiv Paper 2606.07729,arxiv,math
-2026-11-25,https://arxiv.org/abs/2607.27073,Arxiv Paper 2607.27073,arxiv,math
-2026-11-25,https://arxiv.org/abs/2609.06921,Arxiv Paper 2609.06921,arxiv,math
-2026-11-25,https://arxiv.org/abs/2610.19829,Arxiv Paper 2610.19829,arxiv,math
-2026-11-25,https://arxiv.org/abs/2610.32705,Arxiv Paper 2610.32705,arxiv,math
-2026-11-25,https://arxiv.org/abs/2610.33902,Arxiv Paper 2610.33902,arxiv,math
-2026-11-25,https://arxiv.org/abs/2610.38417,Arxiv Paper 2610.38417,arxiv,math
-2026-11-25,https://arxiv.org/abs/2610.39313,Arxiv Paper 2610.39313,arxiv,math
-2026-11-25,https://arxiv.org/abs/2610.39480,Arxiv Paper 2610.39480,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.06739,Arxiv Paper 2611.06739,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.13376,Arxiv Paper 2611.13376,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.14091,Arxiv Paper 2611.14091,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31444,Quantum Control Under Control-Dependent Decoherence,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31545,Tube-Based Robust Data-Driven Predictive Control for Linear Parameter-Varying Systems With Noisy Data,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31560,Distributed Time-Varying Resource Allocation in Open Networks,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31561,Sampling at Scale: Distributed Multi-Agent Trajectory Optimization,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31572,Adaptive Robust Optimisation for Frequency-Constrained Market Clearing Problem,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31574,An $O(n^{-1/2})$ remainder for the Chow--Robbins stopping boundary,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31593,An augmented generalized factorization bound for generalized maximum-entropy sampling,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31596,Service location flexibility in dynamic vehicle routing,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31632,Sampling Error in Time-Discretized Stochastic Optimal Control,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31676,Exact Collision Gradients for Ellipsoids in Differentiable Simulation,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31732,An Order-Optimal Square-Root Bound for Online Maximin Share Allocation with Known Types,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31773,Bounds on the Distance of Subgradient Trajectories to the Optimal Set,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31784,A Correlative-Sparse Matrix Positivstellensatz under Pointwise Commutation,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31786,A Sequential Quadratic Programming Perspective on Optimal Control,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31830,Viscosity Solutions of Hamilton-Jacobi-Bellman Integro-Differential Equations with Non-Lipschitz Running Costs,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31853,Robust Estimators for Stochastic Model-Based Derivative-Free Optimization,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31906,Turnpike Estimates and Limiting Behavior for $N$-Player Differential Games under Displacement Monotonicity,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31917,Gradient Descent Achieves $\mathcal{O}(\varepsilon^{-7/4})$ Convergence,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31926,Linear-Quadratic Graphon Mean-Field Games in Hilbert Spaces and Applications,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.31936,A Spectral Zoo of Genus-Zero Free Boundary Minimal Surfaces with Many Boundary Components,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32001,Driver Surge Maps for Supply Rebalancing with Downstream Matching,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32004,Beyond Classical Minimax Rates: Quantum Sampling in Gradient-Based Simulation Optimization,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32061,Optimal Weighted Volume Dissipativity and Sobolev Regularity at Limiting Rate,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32069,Learning Linear Time-Varying Koopman Models for Constrained Nonlinear Optimal Control,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32071,KKT Atlas: Learning Low-Dimensional Local Scenario Models for Contextual Stochastic Optimization,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32110,Robust decision-dependent information discovery is harder than robust optimization,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32177,On Semilocal Convergence of a Semismooth* Newton Method,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32244,A sharp polygonal Finsler-Hadwiger inequality,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32263,Linear convergence of evolution strategies to local minima by coupling with quadratic models,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32338,Arxiv Paper 2611.32338,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32392,Explicit KL Exponents for PLQ Functions on the Sphere,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32428,Exact Last-Iterate Bounds and Optimal Stepsizes for Proximal Stochastic Gradient Descent,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32526,On Observability Decomposition of Boolean Control Networks,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32556,Aerodynamic Collision Avoidance Manoeuvres in Very Low Earth Orbit: Exploiting Lift for Short Warning Times and Reduced Orbital Decay,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32573,Arxiv Paper 2611.32573,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32647,Burn and density control in uncertain tokamak models with prescribed error bounds,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32682,Bicriteria Traffic Assignment,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32707,Pyoframe: A Python Library to Easily and Efficiently Construct Large Optimization Models,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32747,Convex computation of cost bounds for data-driven nonlinear optimal control,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32751,Variance Reduction Note 5: The Convergence of Loopless SVRG,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32760,Arxiv Paper 2611.32760,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32781,NABLA: A Noise-Adaptive Blockwise Left-Right Preconditioning Algorithm for Stochastic Optimization,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32785,Mirror flow for semimartingale optimal transport,arxiv,math
-2026-11-25,https://arxiv.org/abs/2611.32928,An exponential-rate consensus-based algorithms for estimation from relative measurements: implementation and performance analysis,arxiv,math
-2026-11-25,https://huggingface.co/papers/2611.29897,Motion Mamba 2.0: Autoregressive Diffusion Mamba for Long-Horizon Humanoid Control (173▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.30989,WorldLeague: Benchmarking Physical Agency (100▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.31201,Embo-Harness: Towards Understanding Frontier-Model-as-Policy Harness (90▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.30013,3AGameFactory-Motion: Agentic Rigging and Reliable Complex Motion Generation for Diverse 3D Assets (57▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.30662,WeMM-Ecom: Advancing Multimodal Content Understanding for WeChat E-Commerce (53▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.29338,A Glimpse of Training VLMs as Foundation Models for Robotic Manipulation (53▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.12164,Let the Fixer Decide: Training a Code Localizer from the Fixer's Likelihood (51▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.26389,ViDecide: Teaching Video Diffusion Models to Reason and Plan Step by Step (36▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.28202,AutoPILOT: A Visual Agent Harness for Real-Time Gameplay (32▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.27376,Composable Soft-Prompt Distillation of RL Experts: Toward Continual Post-Training (29▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.26516,Plan4D: Generative Plannable 4D Worlds (28▲),huggingface,
-2026-11-25,https://huggingface.co/papers/2611.30898,World Models as Native Latent Action Models (24▲),huggingface,
 2026-11-26,https://arxiv.org/abs/2205.05561,Externally Valid Policy Choice,arxiv,stat
 2026-11-26,https://arxiv.org/abs/2310.10239,Local structural transfer learning of non-Gaussian DAG and its application to multi-source cancer gene regulatory networks,arxiv,stat
 2026-11-26,https://arxiv.org/abs/2505.06927,Stability Regularized Cross-Validation,arxiv,stat
@@ -2047,3 +1887,193 @@ date,url,title,source,category
 2026-12-08,https://huggingface.co/papers/2612.05000,EasySwitch: Flexible Reference Switching for Long-Horizon Consistent Streaming Avatars (18▲),huggingface,
 2026-12-08,https://huggingface.co/papers/2612.04855,BLIP-3D: Fully Open Recipe and Data for Unified Text-to-3D and Image-to-3D Generation (16▲),huggingface,
 2026-12-08,https://huggingface.co/papers/2612.05284,Robots Should Not Start Over (16▲),huggingface,
+2026-12-09,https://arxiv.org/abs/2202.05193,Suboptimal Performance of the Bayes Optimal Algorithm in Frequentist Best Arm Identification,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2305.18258,Bridging Optimism and Pessimism via Optimization: A Unified Framework for Online and Offline RL,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2403.09350,A Bayes Factor Framework for Unified Parameter Estimation and Hypothesis Testing,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2404.04317,DeepLINK-T: deep learning inference for time series data using knockoffs and LSTM with applications to metagenomic data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2410.14490,Arxiv Paper 2410.14490,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2411.10009,Semiparametric inference for impulse response functions using double/debiased machine learning,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2503.10246,Combined P-value Functions for Compatible Effect Estimation and Hypothesis Testing in Drug Regulation,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2504.09573,A grid-based methodology for fast online changepoint detection,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2505.16124,Controlling the false discovery rate in high-dimensional linear models using model-X knockoffs and $p$-values,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2505.19036,Minimizing Integrated Local Entropy Violations with Neural Networks: $L_1$ Stability and Convergence for Scalar Conservation Laws on Manifolds,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2510.01734,Stabilizing Thompson Sampling with Null Hypothesis Bayesian Response-Adaptive Randomization,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2510.04996,Reinforce-Ada: An Adaptive Sampling Framework under Non-linear RL Objectives,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2510.25507,Observation-level Evaluation of Generative Models via the Relative Density Ratio,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2511.02053,Data-driven Learning of Interaction Laws in Multispecies Particle Systems with Gaussian Processes: Convergence Theory and Applications,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2511.02551,Bayesian copula-based spatial random effects models for inference with complex spatial data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2512.13565,A Nonparametric Statistics Approach to Feature Selection in Deep Neural Networks with Theoretical Guarantees,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2512.23487,"ML Compass: Navigating Capability, Cost, and Compliance Trade-offs in AI Model Deployment",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2601.21093,High-dimensional learning dynamics of multi-pass Stochastic Gradient Descent in multi-index models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2602.05946,f-GRPO and Beyond: Divergence-Based Reinforcement Learning Algorithms for General LLM Alignment,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2602.19378,"Identification and estimation of the conditional average treatment effect with nonignorable missing covariates, treatment, and outcome",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2603.04246,Areal Disaggregation: A Small Area Estimation Perspective,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2603.19657,Model Selection and Parameter Estimation for Multidimensional Gaussian Mixture Models with a Common Covariance Matrix,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2603.29725,Unbounded Density Ratio Estimation and Its Application to Covariate Shift Adaptation,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2604.07179,NLP-Informed Dynamic Cognitive Diagnosis Modelling,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2605.10019,The two clocks and the innovation window: When and how generative models learn rules,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2605.17240,The FORSS Framework for Sample Size and Power Calculations with Time-Restricted Win Statistics for Hierarchical Endpoints,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2605.19772,Assessing covariate-adjusted risk differences in small-sample clinical trials,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2606.02993,Neural Networks Provably Learn Spectral Representations for Group Composition,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2606.17048,Exact Posterior Score Estimation for Solving Linear Inverse Problems,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2606.17232,Semiparametric Mediation Analysis with Separately Observed Mediator and Outcome under Unmeasured Confounding,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2606.30625,Optimization Dynamics Imprint Semantic Specificity in Contrastive Embedding Norms,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2607.16987,"Twisted Schr\""odinger Bridge Matching",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2607.17939,"A Taxonomy of Distance Metrics for Time-Sensitive Importance Splitting: Timer Bounds, Resampling, and the Global Age",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2609.10607,Gumbel Convergence for Maximal Packing Distances from Uniform Random Samples,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2609.16552,Supervising the Chain Ladder,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2610.28036,When Does Training on Synthetic Data Provably Work?,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11727,The Statistical Complexity of Selective State-Space Models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11848,Learning Stochastic Treatment Effects under Incremental Propensity Score Intervention,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11857,Copying Up to Coincidence: Sharp Prices of Novelty and Privacy in Generative Sampling,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11860,Neural Switch Optimization in Power Grids,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11875,Uncertain about uncertainty? The use of propensity score weights in win ratio estimation,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11935,Certified Bounds for KL-Constrained Robust Optimal Transport via $\epsilon$-Contamination Sets,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11947,Programming Model Behavior with Metagradient-Optimized Data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.11976,Library Design and Support Recovery in Sparse Symbolic Regression,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12014,Model based clustering of incomplete functional data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12053,Why and When Does Random Reshuffling Beat SGD?,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12075,Regularized Principal Component Analysis for Multivariate Two-way Hybrid Data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12087,Adverse Selection and Fill Timing in Limit Orders: A Dynamic Competing-Risks Framework,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12088,A Parametric Bootstrap Sequential Test for Vaccine Efficacy Under Heteroscedastic Null Transformations,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12101,Turning Predictors into Generators via Constructed Feedback,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12103,"Severity, Tests, Confidence Intervals, and Power Intervals",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12124,Statistical Certification for Active Binary Classification,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12134,ClipVR-MGDA: Optimal Stochastic Algorithm for Generalized-Smooth Multi-Objective Optimization,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12142,Manifold-Based Alignment and Integration of Multi-Batch High-Dimensional Noisy Data: A Diffusion Perspective,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12148,Certifiably Optimal D-Optimal Design via Submodular Branch-and-Bound,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12150,Robustness from the Prior: Regression in Context from Contaminated Tables,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12196,Pointwise Resilient Learning,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12209,Transformers Can Learn Multiclass Classification In-Context: Isotropy Governs Generalization,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12214,Hypercomplex Operational Latent Spaces,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12290,textGrain: Entropy-Calibrated Watermarking for Language Model Text,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12291,CoDyClust: Constrained Dynamic Clustering for Microblog Streams,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12296,Transfer Learning for Singular Subspace Estimation: Minimax Optimality and Principal-Angle Penalization,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12317,Calibrated uncertainty for AI agents on a re-implemented qubit system-identification benchmark: a conformal study,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12364,Doubly robust mediation analysis of recurrent events with time-varying mediators and a terminal event,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12396,Adaptive Sampling Gradient Tracking Algorithms for Decentralized Stochastic Optimization,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12402,Bayesian Time-to-event Density Regression with Application to High Dimensional Data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12407,Argument Strength at Scale: Bayesian Relevance vs. Conditional Probability in Large Language Models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12417,Scalable Estimation and Inference for Feature-Distributed High-Dimensional Data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12473,FactorRoute: Cost-Aware Conformal Routing of Large Language Models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12478,Doubly robust inference for the quantile treatment effect under unmeasured confounding,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12504,Robust Rao's score tests on correlation matrices under elliptical distributions,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12508,From Capacity Frontiers to Operating Rates in Complex Networks,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12519,GeoUniCP: Geographic Conformal Prediction Whose Validity Follows the Observation Design,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12544,"Causal Decomposition of Group Differences: Identification Regimes, Optimal Coupling, and Doubly Robust Estimation",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12588,Adaptive K-Nearest-Neighbor Multiple Imputation with Bayesian Relevance Learning,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12733,Stein Transport for Generative Data Augmentation,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12755,Finite-Sample Concentration of the Minimizers of Nonconvex Empirical Risks,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12799,Time reversal of Volterra generative diffusion models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12826,Test martingales for right-censored data,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12886,Flexible Bayesian hazard rate modelling with functional form checking using diffusion processes,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12891,The Radiant Dissent of Gradient Descent Methods,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.12996,Reference-based multiple imputation for recurrent events with a dependent terminal event,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13033,"Training-free Schr\{""o}dinger bridge data generation: A convergence analysis",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13076,Impact of the shape parameter on the maximum likelihood estimator of the covariance matrix for the $t$- distributions,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13104,Noise Features as a Regularization Mechanism in Random Forests: A Population Analysis of Tree Complexity and MDI,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13151,Exclusive Lasso: A network diffusion perspective,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13212,Separating two baselines in generated distributions by varying the generator mass,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13223,Detecting distinct tail shapes from grouped maxima,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13232,Estimating the causal effect of a cumulative exposure on an outcome in studies prone to confounding and irregular visits,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13241,Calibrated p-values for Bayesian Hybrid Randomized Control Trials with Historical Control Borrowing: Implications for handling multiple endpoints and error control,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13331,Finite-particle bias correction for entropy-regularised mean-field optimisation,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13432,From theoretical to practical identifiability in autoregressive state-space models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13491,"Jackknife+: new insights, extensions and merging",arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13515,Fast Detection of Abrupt Changes in Epidemiological Models,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13550,Do Investment Allocations Add Predictive Information About GDP Share Changes?,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13581,Label noise improves implicit regularization in linear networks for matrix sensing,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13615,Bayesian Positionwise Testing for Partial Rankings: Landslide or Photo Finish at the Ballon d'Or?,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13629,Engineering Markov Blankets for Clinical Triage: Triadic Active Inference Analysis of Interactive Scheduling Artifacts,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13635,Giants in Motion: Dynamic Percolation and Broadcasting in Interacting Mobile Geometric Graphs,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13644,The $G$--Equivariant Gromov--Wasserstein distance,arxiv,stat
+2026-12-09,https://arxiv.org/abs/2612.13652,Bound-Optimized Randomized Kaczmarz for Least-Squares Problems,arxiv,stat
+2026-12-09,https://arxiv.org/abs/1806.05215,Weak Closed-Loop Solvability of Stochastic Linear-Quadratic Optimal Control Problems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2311.10053,Near-optimal Closed-loop Method via Lyapunov Damping for Convex Optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2403.07467,Asymptotic Value in Zero-Sum Stochastic Games with Vanishing Stage Duration and Public Signals,arxiv,math
+2026-12-09,https://arxiv.org/abs/2405.14973,Generalized Decision Rules for Short- and Long-Term Storage Management in Power Systems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2407.17514,Boundary and diffusivity control of scalar reaction-diffusion equations in population dynamics,arxiv,math
+2026-12-09,https://arxiv.org/abs/2506.09924,On the Linear Programming Model for Dynamic Stochastic Matching and Its Application to Pricing,arxiv,math
+2026-12-09,https://arxiv.org/abs/2506.12543,Is your batch size the problem? Revisiting the Adam-SGD gap in language modeling,arxiv,math
+2026-12-09,https://arxiv.org/abs/2512.14263,DT-PBO: an Interpretable Tree-based Surrogate Model for Preferential Bayesian Optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2602.19406,LEVDA: Latent Ensemble Variational Data Assimilation via Differentiable Dynamics,arxiv,math
+2026-12-09,https://arxiv.org/abs/2604.11213,"Gradient extremals, talwegs, valleys, and directional alignment for generic gradient descent",arxiv,math
+2026-12-09,https://arxiv.org/abs/2604.23104,Rank One Completion for Higher Order Tensors,arxiv,math
+2026-12-09,https://arxiv.org/abs/2605.11929,Convergence of zeroth-order proximal point algorithms in the high-temperature regime,arxiv,math
+2026-12-09,https://arxiv.org/abs/2605.31169,Sum-of-squares certificates for symmetric polynomials on the hypercube: a counterexample to an optimality conjecture of De Klerk and Laurent,arxiv,math
+2026-12-09,https://arxiv.org/abs/2605.31426,Self-Tuning Regularization for Image Scanning Microscopy,arxiv,math
+2026-12-09,https://arxiv.org/abs/2606.07588,Information-Geometric Optimization on Spheres,arxiv,math
+2026-12-09,https://arxiv.org/abs/2606.08984,Not All Warm Starts Help: Benchmarking Primal-Dual Initializations for ACOPF Algorithms,arxiv,math
+2026-12-09,https://arxiv.org/abs/2606.11515,Exponential Adaptive Smoothing and Importance Sampling for Optimization of the Conditional Value-at-Risk,arxiv,math
+2026-12-09,https://arxiv.org/abs/2607.11460,First-Order Methods for Wasserstein Distributionally Robust Mixed-Integer Optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2608.04465,Jointly Sparse Blind Deconvolution via Riemannian Optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2608.15035,Accelerating Stochastic Gradient Method Using Large Stepsize for Smooth Strongly Convex Minimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2608.24184,Quadratic Optimization over Probability Measures with Coupling Constraints,arxiv,math
+2026-12-09,https://arxiv.org/abs/2608.28993,A New Primal-Dual Algorithm with Two Convex Combinations and Linesearch for General Convex-Concave Saddle-Point Problems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2609.04325,The microscope is the mask: privileged views and labels from a cryo-ET forward model,arxiv,math
+2026-12-09,https://arxiv.org/abs/2609.30885,Retraction-Based Gradient Projection Methods on Riemannian Manifolds,arxiv,math
+2026-12-09,https://arxiv.org/abs/2610.01199,Low-Budget Active Learning through Entropic Optimal Transport,arxiv,math
+2026-12-09,https://arxiv.org/abs/2610.12991,Dynamic Matching with Abandonment: Optimal Guarantees via Static Priority Policies,arxiv,math
+2026-12-09,https://arxiv.org/abs/2610.32303,A stochastic mirror descent algorithm for mean-field control problems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2610.33361,"Protect the Decision, Not the Disaster: Regret-Robust Capacity Sizing and Positioning with Transportation Recourse",arxiv,math
+2026-12-09,https://arxiv.org/abs/2611.04325,Computing Invariant Reachable Sets through Sum-of-Squares Programming,arxiv,math
+2026-12-09,https://arxiv.org/abs/2611.15916,Inexact proximal random reshuffling in nonconvex optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2611.20456,"Hyperbolic Polynomial Certificates: Universality, Cubic Exactness, and a Weak--Strong Separation",arxiv,math
+2026-12-09,https://arxiv.org/abs/2611.28512,Lifted Multiple Shooting for Parallel-in-Time Contact-Rich Trajectory Optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2611.37437,"Joint Reservation of Electric Vehicle Charging Ports: Who Benefits, and Is It Worth Delaying Confirmation?",arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.01636,On the Arithmetic Complexity of Hypervolume Indicator Computation and Klee's Measure Problem: Lower Bounds via Reduction from the Permanent,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.11723,Formal Analysis of Child Fall Accidents on Electric Bikes,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.11789,APPv2: Adaptive Patch Tokenization for Joint Operator Learning of Ship Flow and Hull Pressure,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.11831,Beyond Scalar Fitness: Counterfactual Feedback for LLM-Driven Automated Heuristic Design,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12008,Inexact Asynchronous Block-Iterative Primal-Dual Decomposition Algorithm for Monotone Inclusions,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12083,A Bregman Divergence Approach for Tracking of Linear Systems with Convex Costs,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12115,Optimal Planning of System Strength Resources to Meet Minimum System Strength Requirements,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12119,Internal controllability of the Korteweg--de Vries equation in non-cylindrical domains,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12128,Plan-Based Adaptability for Stochastic Resource Allocation,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12182,Traces of convex subdifferentials,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12227,Exact Nonlinear Stability of Complementary Networks for Distributed Estimation and Optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12254,On the Relation between two Robustness Formulations: Robustness in Stability to Perturbations (RSP) and Distributionally Robust Optimization (DRO),arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12263,Global Exponential Stabilization of the Unicycle Tractor-Trailer in Polar Coordinates,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12266,Adaptive Control of a Unicycle Tractor-Trailer with Unknown Hitch Length in Polar Coordinates,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12349,On Shadow Prices and Regularity in Linear Programming,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12381,Stochastic Linear--Quadratic Control with Interval Constraints,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12415,Leading Constants for Random-Order Submodular Maximization over $p$-Systems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12462,"Observability of Dunkl-Schr\""odinger equations from sets with decaying thickness",arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12472,Robust Strictly Positive Real Synthesis for Seventh-Order Interval Polynomial Families,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12556,LUR Framework: Solving Nonconvex Inequality-Constrained Problems with Unconstrained Algorithms at Their Optimal Rates,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12654,An adaptive inertial proximal ADMM for nonconvex composite optimization,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12691,Variance Reduction Note 9: The Convergence of SARAH,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12702,Variance Reduction Note 10: Importance Sampling for SVRG,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12795,TT-ET: Complexity of jointly scheduling time-triggered and event-triggered jobs on a single resource,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12932,VALLEY: Saddle-Free Quasi-Newton Search for Gravitational-Wave Detector Design,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12958,A dive-and-fix approach for large-scale pooling problems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.12998,Bioaugmented remediation as an environmentally transmitted infection: Threshold dynamics and dosing control,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13010,Improving the lower bound on the barrier parameter,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13051,Clarke Stationarity for Optimistic and Pessimistic Bilevel Optimization with Nonunique Lower Solutions,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13136,Ensemble Kalman Optimisation: Breaking the Subspace Property by Randomisation,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13203,Distributed Control Barrier Functions with Feasibility-Preserving Adaptive Allocation,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13208,Rumor Blocking in Online Social Networks under the Independent Cascade Model with User Hesitation,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13213,Generating a Diverse Set of Near-Optimal Solutions: Why and How,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13214,The Smith Random Ballot,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13227,Linear Quasi-Shrinkage with Decision Variables for High-Dimensional Optimization with Linear Constraints,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13286,A Geometric Characterization of Backward-flat Nonlinear Discrete-time Systems,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13294,Event-Based Optimal Planning and Scheduling for Satellite Maintenance Under Stochastic Service Demand,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13313,Win Martingales and the Delayed Halftime Principle,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13375,The Importance of Importance: Controlling Multidimensional Opinion Dynamics through Influencing Topic Weighting,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13389,When is affine recourse universally exact in two-stage robust linear programs?,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13456,Geodesic Methods for Constraint-Preserving Optimization via Parametrization-Induced Geometry,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13583,Tight Round-Trip Loss Bounds for Metric and Asymmetric TSP with Heatmap Predictions,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13685,ITEM-x: Uniquely Optimal Acceleration via Sharp Zero-Chains,arxiv,math
+2026-12-09,https://arxiv.org/abs/2612.13689,"A Note on ""Equilibrium Identification and Selection in Finite Games"": Counterexamples to Completeness and a Corrected Termination Certificate",arxiv,math
+2026-12-09,https://huggingface.co/papers/2612.05429,"Vidu S3: Real-Time Interaction, Editing, and Code-Driven Gaming (155▲)",huggingface,
+2026-12-09,https://huggingface.co/papers/2612.05701,Levels of Embodied Intelligence: A Vision and Roadmap toward Self-Evolving Robots (145▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.11222,Seoul Drive Model: Turning Real-World Streets into Programmable Driving Worlds (105▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.11533,LoopMax: Aggressive Speculative Decoding for Looped Transformers (63▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.10935,ManyUp: Multi-View Any Feature Upsampling (47▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.08340,VerticalExploit: Will Agents Exploit to Finish the Job? (40▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.07585,UniGaussianGPT: Unified Autoregressive Understanding and Generation of Composable 3D Gaussian Scenes (35▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.06732,Unified Continuous Diffusion for Multimodal Modeling (33▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.11007,ReEmbody: Cross-Embodiment Robot Learning via Zero-Shot Data Transfer (32▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.02290,GigaEvo-Robotics: From Failed Rollouts to Reusable Skills for Long-Horizon Tasks in Simulation and on Real Robots (30▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.07983,ReGIC: Reciprocal Geometry Guidance with Image-Layer Coupling for Physically Stable Single-Image Amodal Scene Reconstruction (21▲),huggingface,
+2026-12-09,https://huggingface.co/papers/2612.10884,DejaVuBench: Do Agents Learn from Experience over Ultra-Long Horizons? (21▲),huggingface,
