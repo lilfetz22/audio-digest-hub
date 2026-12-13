@@ -1,16 +1,4 @@
 date,url,title,source,category
-2026-11-28,https://huggingface.co/papers/2611.34051,Stable Gated DeltaNet-2: Understanding and Mitigating Recurrent State Instability (128▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.34232,OS-Omni: Benchmarking Generalist Computer-Using Agents on Long-Horizon Workflows Across Platforms (103▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.34813,Solve Vision with Code: Coding Agents Are Stronger Visual Reasoners Than Video Models (59▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.31619,What a Forecasting Leaderboard Can Establish: Resolution Reporting for Zero-Shot Time-Series Models (57▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.34457,ProxyGenBench: Benchmarking Proxy-Guided Video Generation (36▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.34290,StateWeaver: Multi-Agent Coordination of Story-State Transitions for Long-Horizon Video Generation (27▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.34693,ShowNow: Fine-Grained Speculative Streaming for Responsive World Models (19▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.34852,DRBench Pro: A Knowledge-Centric Benchmark for Professional Deep Research Agents (17▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.32238,Boundary-Aware Policy Learning for Agent-Orchestrated Robot Manipulation (7▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.30483,"When an AI agent makes a mistake in a database, what decides the damage? (4▲)",huggingface,
-2026-11-28,https://huggingface.co/papers/2611.30494,Revisiting LLMs as Context Engineers (4▲),huggingface,
-2026-11-28,https://huggingface.co/papers/2611.28849,Guarding with Judgment: Learning to Intervene for Multimodal Safety (2▲),huggingface,
 2026-12-01,https://arxiv.org/abs/2204.05933,Modeling Interaction Structure in High-Throughput Phenotyping in Tropical Forage Breeding Using Hidden Sparse Markov Random Fields,arxiv,stat
 2026-12-01,https://arxiv.org/abs/2211.15770,Accelerated Nonnegative Tensor Completion via Integer Programming,arxiv,stat
 2026-12-01,https://arxiv.org/abs/2301.07245,Robust Breusch-Pagan and Koenker tests for heteroscedasticity under outliers and non-normal errors,arxiv,stat
@@ -2260,3 +2248,15 @@ date,url,title,source,category
 2026-12-11,https://huggingface.co/papers/2612.15486,CROSSBOW: Efficient Cross-gated 4D Representation Refinement Built On Frozen Weights for High-Resolution Reconstruction (27▲),huggingface,
 2026-12-11,https://huggingface.co/papers/2612.00978,Kairos3.2: Steerability-Centric Scaling of World-Action Pretraining for Reliable Embodied Agents (27▲),huggingface,
 2026-12-11,https://huggingface.co/papers/2612.05870,The Erasure Index: Your Model Still Remembers What It Unlearned (24▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.17181,"3D Coding: Foundations, Representations, Methods, Benchmarks, and Applications (118▲)",huggingface,
+2026-12-12,https://huggingface.co/papers/2612.14777,Object Anchor:Scaling Instance-Centric Generative Video Rendering (86▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.17246,Understanding and Harnessing Latent Knowledge in Large Foundation Models (83▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.17172,PyRUA-Coder 1.0: Towards a Real-Time Open-World Robot-Use Agent (49▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.15631,Qwen-SVG: Unified Vision-Language-Audio Generation via Pure Code Representation (47▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.16918,MiDiVLA: Pretraining Vision-Language-Action Models with Multi-Scale Decoupled Latent Actions from Internet Videos (35▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.15910,StruC: Structured SVG Generation via Contour Latent Flow (35▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.15230,Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement (32▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.17346,Code as Pixels: Language Model Programs for Better Image Diffusion (31▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.16321,JoyAI-Retail-VL: E-Commerce Native Multimodal Foundation Models (31▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.16984,Can Coding Agents Build Search Engines? (29▲),huggingface,
+2026-12-12,https://huggingface.co/papers/2612.14377,MobileRUA: An Agent Framework for Household Mobile Manipulation (28▲),huggingface,
