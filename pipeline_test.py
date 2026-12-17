@@ -113,6 +113,35 @@ def test_main_skips_audiobook_stages_but_still_runs_wiki_when_caught_up(mocker, 
     assert "--start-date" not in stub_main["wiki-ingestion"]
 
 
+def test_main_runs_wiki_even_when_generate_audiobook_fails(mocker):
+    """A fatal audiobook failure must still propagate, but only after the
+    (independent) wiki archive step has run."""
+    mocker.patch.object(pipeline, "find_venv_python", return_value=pipeline.Path("py"))
+    mocker.patch.object(pipeline.logging, "basicConfig")
+    mocker.patch.object(
+        pipeline, "resolve_date_range", return_value=("2026-08-11", "2026-08-13")
+    )
+    mocker.patch.object(pipeline.sys, "argv", ["pipeline.py"])
+    ran = []
+
+    def fake_run_step(name, argv, cwd, fatal=True):
+        ran.append((name, fatal))
+        if name == "generate-audiobook":
+            raise SystemExit(1)
+
+    mocker.patch.object(pipeline, "run_step", side_effect=fake_run_step)
+
+    with pytest.raises(SystemExit) as exc_info:
+        pipeline.main()
+
+    assert exc_info.value.code == 1
+    assert ran == [
+        ("research-pipeline", True),
+        ("generate-audiobook", True),
+        ("wiki-ingestion", False),
+    ]
+
+
 def test_main_omits_date_flags_when_range_is_undeterminable(mocker, stub_main):
     """API unreachable: still run, letting each stage resolve its own dates."""
     mocker.patch.object(pipeline, "resolve_date_range", return_value=None)
