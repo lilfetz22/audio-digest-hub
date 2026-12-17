@@ -833,6 +833,13 @@ it to every stage as --start-date/--end-date, so all stages agree on the days.
         )
         gmail_service = build("gmail", "v1", credentials=gmail_creds)
 
+        # Dates whose audiobook could not be produced. A day with nothing to
+        # process (already uploaded, no content) is not a failure; a day whose
+        # synthesis/upload broke is, and must surface as a nonzero exit so the
+        # orchestrator and CI do not report success (and discard the day's
+        # research digest) for an audiobook that was never made.
+        failed_dates = []
+
         for process_date in dates_to_process:
             date_str = process_date.strftime("%Y-%m-%d")
             logger.info(f"--- Starting process for date: {date_str} ---")
@@ -866,6 +873,7 @@ it to every stage as --start-date/--end-date, so all stages agree on the days.
 
                 if not files_created:
                     logger.error(f"TTS synthesis or upload failed for {date_str}.")
+                    failed_dates.append(date_str)
                     continue # Move to the next date
 
                 logger.info(f"Successfully completed process for {date_str}.")
@@ -876,6 +884,14 @@ it to every stage as --start-date/--end-date, so all stages agree on the days.
                     f"An error occurred during processing for {date_str}. Moving to next date.",
                     exc_info=True,
                 )
+                failed_dates.append(date_str)
+
+        if failed_dates:
+            logger.error(
+                f"Audiobook generation failed for {len(failed_dates)} date(s): "
+                f"{failed_dates}. Exiting nonzero."
+            )
+            sys.exit(1)
 
     except Exception:
         logger.critical(
