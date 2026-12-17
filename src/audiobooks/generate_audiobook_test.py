@@ -621,10 +621,56 @@ class TestMainExecution:
         ]
 
         with caplog.at_level(logging.ERROR):
-            ga.main()
+            # The failed day must not hide behind a clean exit, but it must
+            # not stop the later day from being processed either.
+            with pytest.raises(SystemExit) as exc_info:
+                ga.main()
 
+        assert exc_info.value.code == 1
         assert self.mock_process_content.call_count == 2
         assert "An error occurred during processing for 2023-05-10" in caplog.text
+        assert "failed for 1 date(s): ['2023-05-10']" in caplog.text
+
+    def test_main_tts_failure_exits_nonzero(self, monkeypatch, caplog):
+        """A TTS/upload failure (generate_and_upload_audio -> falsy) must fail
+        the run, otherwise CI treats it as a success and discards the day's
+        research digest."""
+        monkeypatch.setattr(ga.sys, "argv", ["script", "--date", "2023-05-10"])
+        self.mock_gen_upload.return_value = []
+
+        with caplog.at_level(logging.ERROR):
+            with pytest.raises(SystemExit) as exc_info:
+                ga.main()
+
+        assert exc_info.value.code == 1
+        assert "TTS synthesis or upload failed for 2023-05-10" in caplog.text
+        self.mock_cleanup.assert_not_called()
+
+    def test_main_tts_failure_still_processes_remaining_dates(self, monkeypatch):
+        monkeypatch.setattr(
+            ga.sys,
+            "argv",
+            ["script", "--start-date", "2023-05-10", "--end-date", "2023-05-11"],
+        )
+        self.mock_gen_upload.side_effect = [[], ["file2.mp3"]]
+
+        with pytest.raises(SystemExit):
+            ga.main()
+
+        assert self.mock_gen_upload.call_count == 2
+        self.mock_cleanup.assert_called_once_with(["file2.mp3"])
+
+    def test_main_nothing_to_do_is_not_a_failure(self, monkeypatch):
+        """Already-uploaded and no-content days are normal outcomes: exit 0."""
+        monkeypatch.setattr(
+            ga.sys,
+            "argv",
+            ["script", "--start-date", "2023-05-10", "--end-date", "2023-05-11"],
+        )
+        self.mock_check_existing.side_effect = [True, False]
+        self.mock_process_content.return_value = ("  ", [])
+
+        ga.main()  # must not raise SystemExit
 
 
 class TestCleanup:
