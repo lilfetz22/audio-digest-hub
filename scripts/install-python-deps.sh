@@ -33,9 +33,19 @@ python -m pip uninstall -y --quiet \
 # Fail here, in a minute, rather than 15 minutes into a run: loading every
 # installed spaCy plugin is exactly the step that broke.
 python - <<'PY'
-import torch
-from spacy import registry
+import importlib.metadata as md
 
-registry._entry_point_factories.get_all()
-print(f"torch {torch.__version__}: all installed spaCy plugins import cleanly")
+import spacy
+import torch
+
+for pkg in ("spacy-curated-transformers", "curated-transformers", "curated-tokenizers"):
+    try:
+        md.version(pkg)
+    except md.PackageNotFoundError:
+        continue
+    raise SystemExit(f"{pkg} is still installed")
+
+# Language.__init__ loads every installed spaCy plugin entry point (public API).
+spacy.blank("en")
+print(f"torch {torch.__version__}: spaCy plugins load cleanly")
 PY
