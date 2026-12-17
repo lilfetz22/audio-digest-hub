@@ -646,7 +646,7 @@ class TestMainExecution:
         assert "TTS synthesis or upload failed for 2023-05-10" in caplog.text
         self.mock_cleanup.assert_not_called()
 
-    def test_main_tts_failure_still_processes_remaining_dates(self, monkeypatch):
+    def test_main_tts_failure_still_processes_remaining_dates(self, monkeypatch, caplog):
         monkeypatch.setattr(
             ga.sys,
             "argv",
@@ -654,9 +654,14 @@ class TestMainExecution:
         )
         self.mock_gen_upload.side_effect = [[], ["file2.mp3"]]
 
-        with pytest.raises(SystemExit):
-            ga.main()
+        with caplog.at_level(logging.ERROR):
+            with pytest.raises(SystemExit) as exc_info:
+                ga.main()
 
+        assert exc_info.value.code == 1
+        assert "failed for 1 date(s): ['2023-05-10']" in caplog.text
+        # did not fall into the outer generic fatal handler
+        assert "fatal, non-recoverable" not in caplog.text
         assert self.mock_gen_upload.call_count == 2
         self.mock_cleanup.assert_called_once_with(["file2.mp3"])
 
@@ -671,6 +676,7 @@ class TestMainExecution:
         self.mock_process_content.return_value = ("  ", [])
 
         ga.main()  # must not raise SystemExit
+        self.mock_gen_upload.assert_not_called()
 
 
 class TestCleanup:
