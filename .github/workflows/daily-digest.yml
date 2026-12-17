@@ -78,9 +78,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends espeak-ng ffmpeg
 
       # -----------------------------------------------------------------------
-      # 4. Python packages — install CPU-only PyTorch first to avoid pulling
-      #    in the 2 GB CUDA variant, then install the rest of requirements.txt
-      #    (pip will skip torch/torchaudio since they are already satisfied).
+      # 4. Python packages — see scripts/install-python-deps.sh (CPU-only torch,
+      #    unpinned; no torchaudio; removes the unused curated-transformers
+      #    stack and smoke-tests spaCy plugin loading).
       # -----------------------------------------------------------------------
       - name: Install Python dependencies
         run: bash scripts/install-python-deps.sh
