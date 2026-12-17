@@ -128,6 +128,18 @@ jobs:
           fi
 
       # -----------------------------------------------------------------------
+      # 5c. Git identity for commits made *during* the pipeline. Wiki ingestion
+      #     commits inside the wiki submodule (its own repo) and advances the
+      #     submodule pointer in this one; a fresh runner has no identity, so
+      #     without this `git commit` fails with "Author identity unknown" and
+      #     the archive is silently dropped. --global so it covers the submodule.
+      # -----------------------------------------------------------------------
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      # -----------------------------------------------------------------------
       # 6. Run the pipeline
       # -----------------------------------------------------------------------
       - name: Run pipeline
