@@ -294,21 +294,23 @@ def main() -> int:
         REPO_ROOT,
     )
 
-    run_step(
-        "generate-audiobook",
-        [py, AUDIOBOOKS_DIR / "generate_audiobook.py", *date_args],
-        REPO_ROOT,
-    )
-
-    # Runs last and non-fatal: the audiobook above is already generated and
-    # uploaded by this point, so a slow or failing wiki stage can no longer
-    # block or take down the actual deliverable.
-    run_step(
-        "wiki-ingestion",
-        [py, AUDIOBOOKS_DIR / "research_papers" / "run_wiki_ingestion.py", *date_args],
-        REPO_ROOT,
-        fatal=False,
-    )
+    try:
+        run_step(
+            "generate-audiobook",
+            [py, AUDIOBOOKS_DIR / "generate_audiobook.py", *date_args],
+            REPO_ROOT,
+        )
+    finally:
+        # Runs last and non-fatal, and regardless of the audiobook result: the
+        # research digests exist even if TTS/upload failed, so the wiki archive
+        # must not be skipped. A generate-audiobook failure still propagates
+        # (SystemExit) after this block, so the exit code is preserved.
+        run_step(
+            "wiki-ingestion",
+            [py, AUDIOBOOKS_DIR / "research_papers" / "run_wiki_ingestion.py", *date_args],
+            REPO_ROOT,
+            fatal=False,
+        )
 
     logger.info("Pipeline complete.")
     return 0

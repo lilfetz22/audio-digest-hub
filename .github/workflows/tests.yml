@@ -31,10 +31,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends espeak-ng ffmpeg
 
       - name: Install Python dependencies
-        run: |
-          pip install --quiet torch torchaudio \
-            --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet -r src/audiobooks/requirements.txt
+        run: bash scripts/install-python-deps.sh
 
       - name: Run audiobooks suite
         run: |

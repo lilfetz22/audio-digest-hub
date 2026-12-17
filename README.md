@@ -83,6 +83,8 @@ Audio Digest Hub transforms your daily email newsletters into high-quality audio
    pip install -r requirements.txt
    ```
 
+   CI uses `scripts/install-python-deps.sh` (from the repo root) instead of a bare `pip install -r`. It installs unpinned CPU `torch`, then removes `spacy-curated-transformers`, `curated-transformers` and `curated-tokenizers`, which break on `torch>=2.16` (`torch.jit.script` was removed) and are not used by Kokoro. Run it if TTS fails on import with `module 'torch.jit' has no attribute 'script'`.
+
 4. **Configure the system**:
    - Copy `config.ini.example` to `config.ini` (if available)
    - Set up Gmail API credentials in `credentials.json`

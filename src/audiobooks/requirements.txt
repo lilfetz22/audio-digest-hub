@@ -17,8 +17,12 @@ kokoro>=0.9.4
 soundfile
 numpy
 tqdm
+# torch is intentionally unpinned. torchaudio is intentionally absent: nothing
+# here or in kokoro imports it. CI installs everything via
+# scripts/install-python-deps.sh, which also removes spacy-curated-transformers
+# (unused by kokoro, breaks on torch >= 2.16) — run that script, not a bare
+# `pip install -r`, when setting up a fresh environment.
 torch
-torchaudio
 pymupdf
 beautifulsoup4
 sentence-transformers
