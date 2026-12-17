@@ -39,8 +39,15 @@ jobs:
       # -----------------------------------------------------------------------
       # 1. Source code
       # -----------------------------------------------------------------------
+      # The wiki submodule (src/audiobooks/research_papers/wiki) is a private
+      # repo, so the default GITHUB_TOKEN cannot clone it; GH_PAT (repo scope,
+      # already required below) can. checkout persists that token for the
+      # submodule too, which is what lets wiki ingestion push its archive.
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          submodules: true
+          token: ${{ secrets.GH_PAT || github.token }}
 
       # -----------------------------------------------------------------------
       # 2. Python runtime
@@ -76,10 +83,7 @@ jobs:
       #    (pip will skip torch/torchaudio since they are already satisfied).
       # -----------------------------------------------------------------------
       - name: Install Python dependencies
-        run: |
-          pip install --quiet torch torchaudio \
-            --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet -r src/audiobooks/requirements.txt
+        run: bash scripts/install-python-deps.sh
 
       # -----------------------------------------------------------------------
       # 5. Reconstruct gitignored credential files from GitHub Secrets
