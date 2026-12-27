@@ -1,16 +1,4 @@
 date,url,title,source,category
-2026-12-12,https://huggingface.co/papers/2612.17181,"3D Coding: Foundations, Representations, Methods, Benchmarks, and Applications (118▲)",huggingface,
-2026-12-12,https://huggingface.co/papers/2612.14777,Object Anchor:Scaling Instance-Centric Generative Video Rendering (86▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.17246,Understanding and Harnessing Latent Knowledge in Large Foundation Models (83▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.17172,PyRUA-Coder 1.0: Towards a Real-Time Open-World Robot-Use Agent (49▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.15631,Qwen-SVG: Unified Vision-Language-Audio Generation via Pure Code Representation (47▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.16918,MiDiVLA: Pretraining Vision-Language-Action Models with Multi-Scale Decoupled Latent Actions from Internet Videos (35▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.15910,StruC: Structured SVG Generation via Contour Latent Flow (35▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.15230,Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement (32▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.17346,Code as Pixels: Language Model Programs for Better Image Diffusion (31▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.16321,JoyAI-Retail-VL: E-Commerce Native Multimodal Foundation Models (31▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.16984,Can Coding Agents Build Search Engines? (29▲),huggingface,
-2026-12-12,https://huggingface.co/papers/2612.14377,MobileRUA: An Agent Framework for Household Mobile Manipulation (28▲),huggingface,
 2026-12-14,https://arxiv.org/abs/1902.11019,"Towards Understanding Adversarial Examples Systematically: Exploring Data Size, Task and Model Factors",arxiv,stat
 2026-12-14,https://arxiv.org/abs/1902.11029,Enhancing the Robustness of Deep Neural Networks by Boundary Conditional GAN,arxiv,stat
 2026-12-14,https://arxiv.org/abs/2308.08427,Eliciting Risk Aversion with Interactive Questioning,arxiv,stat
@@ -2877,3 +2865,15 @@ date,url,title,source,category
 2026-12-25,https://huggingface.co/papers/2612.36232,Confucius4-T3PO: simulTaneous Translation via pareTo Policy Optimization (26▲),huggingface,
 2026-12-25,https://huggingface.co/papers/2612.39200,See2Work: Benchmarking Working Agents in Realistic Visual Workspaces (22▲),huggingface,
 2026-12-25,https://huggingface.co/papers/2612.38455,ZPressor++: Adaptive Bottleneck-Aware Compression for Scalable Feed-Forward NVS (21▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.41450,RSIBench: Can AI Agents Improve Their Own Harnesses? (101▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.41291,3DGameAgentBench: Evaluating Coding Agents under Changing Game Requirements (97▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.31967,Organizational AGI: From Autonomous Agents to Self-Evolving Organizations (78▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.32186,ReSink: Why Retaining Recurrent State Breaks Attention Sinks in Hybrid LLM (72▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.39353,Multivac-RSI: Enabling General Recursive Self-Improvement with a Unified Loop and Gate (47▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.39578,"WorldVerse: Any Views To Compose, One World To Traverse (36▲)",huggingface,
+2026-12-26,https://huggingface.co/papers/2612.38897,LLaVA-OneVision-2.5: Towards Codec-Native Full-Frame-Rate Streaming Intelligence (31▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.35524,Omni-Agent: Harnessing Agents for Any Modality (31▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.41368,"RSI-Galaxy: Evolve, Scale and Internalize Harness for General Agents (30▲)",huggingface,
+2026-12-26,https://huggingface.co/papers/2612.41443,PixRenderer: VAE-Free Streaming Generative Reference Rendering (24▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.40964,MoRA-World: A World Robots Can Practice In (17▲),huggingface,
+2026-12-26,https://huggingface.co/papers/2612.41441,Can Video Models Retake Dynamic Scenes from Extreme Viewpoints? (15▲),huggingface,
